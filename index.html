@@ -7,8 +7,8 @@
 <meta name="description" content="FloraPass — QR-паспорта для растений: история ухода, фото, потомство и продажи.">
 <title>FloraPass — паспорт цветов</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -303,6 +303,17 @@ body.modal-open{overflow:hidden}
   .label .s{font-size:calc(var(--fontN) - .9mm);color:#555;line-height:1.2}
   .label .c{font-size:calc(var(--fontN) - 1mm);color:#888;letter-spacing:.4px;margin-top:1mm}
 }
+
+/* --- Закреплённая панель сохранения формы --- */
+.savebar{
+  position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:25;
+  max-width:720px;margin:0 auto;padding:10px 14px;
+  background:rgba(247,245,239,.94);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);
+  display:flex;gap:10px;align-items:stretch;
+}
+.savebar .btn.block{flex:1}
 
 </style>
 </head>
@@ -12794,7 +12805,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.1.0';
+const APP_VER = '1.2.0';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13315,7 +13326,8 @@ VIEWS.plant = function (id) {
 
   let html = topbar(esc(p.name), esc(p.species || 'паспорт растения'), true,
     '<button class="iconbtn" onclick="App.go(\'#/qr/' + esc(p.id) + '\')" aria-label="QR-код">' + icon('qr') + '</button>' +
-    '<button class="iconbtn" onclick="App.go(\'#/edit/' + esc(p.id) + '\')" aria-label="Изменить">' + icon('pen') + '</button>');
+    '<button class="iconbtn" onclick="App.go(\'#/edit/' + esc(p.id) + '\')" aria-label="Изменить">' + icon('pen') + '</button>' +
+    '<button class="iconbtn" onclick="deletePlant(\'' + esc(p.id) + '\')" aria-label="Удалить растение">' + icon('trash') + '</button>');
 
   // Шапка: фото
   html += '<div class="card" style="margin-top:14px;padding:0;overflow:hidden">' +
@@ -13509,9 +13521,11 @@ function renderForm(editId, parentId) {
     '<div class="frow"><div class="field"><label>Полив каждые, дн.</label><input id="fWater" type="number" inputmode="numeric" min="1" max="365" value="' + esc(d.waterEvery || '') + '" placeholder="не напоминать"></div>' +
     '<div class="field"><label>Подкормка каждые, дн.</label><input id="fFeed" type="number" inputmode="numeric" min="1" max="365" value="' + esc(d.feedEvery || '') + '" placeholder="не напоминать"></div></div>' +
     '<div class="field"><label>Заметки</label><textarea id="fNotes" placeholder="особенности, предпочтения…">' + esc(d.notes || '') + '</textarea></div>' +
+    '</div>' +
+    '<div class="savebar">' +
     '<button class="btn block" id="saveBtn">' + icon('check') + (editing ? ' Сохранить' : ' Добавить в коллекцию') + '</button>' +
-    (editing ? '<button class="btn warn block" style="margin-top:10px" onclick="deletePlant(\'' + esc(editId) + '\')">' + icon('trash') + ' Удалить растение</button>' : '') +
-    '</div>';
+    (editing ? '<button class="btn warn" style="width:50px;flex:none;padding:0" title="Удалить растение" onclick="deletePlant(\'' + esc(editId) + '\')">' + icon('trash') + '</button>' : '') +
+    '</div><div style="height:76px"></div>';
 
   setView(html);
 
