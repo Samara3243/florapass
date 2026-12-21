@@ -14421,6 +14421,7 @@ VIEWS.calendar = function () {
   if (_calY === null) { _calY = now.getFullYear(); _calM = now.getMonth(); _calSel = todayISO(); }
   const first = new Date(_calY, _calM, 1);
   const monthName = first.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  const monthTitle = monthName.charAt(0).toUpperCase() + monthName.slice(1);
   const daysInMonth = new Date(_calY, _calM + 1, 0).getDate();
   const offset = (first.getDay() + 6) % 7; // неделя с понедельника
 
@@ -14458,7 +14459,7 @@ VIEWS.calendar = function () {
   }
 
   let html = topbar('Календарь', 'полив, подкормка, пересадка', true);
-  html += '<div class="cal-head"><h2>' + monthName + '</h2><div class="cal-nav">' +
+  html += '<div class="cal-head"><h2>' + monthTitle + '</h2><div class="cal-nav">' +
     '<button onclick="calNav(-1)" aria-label="Предыдущий месяц">' + icon('back') + '</button>' +
     '<button onclick="calNav(1)" aria-label="Следующий месяц">' + icon('chevR') + '</button></div></div>';
   html += '<div class="cal">' +
