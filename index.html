@@ -264,6 +264,11 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .task .grow .t-name{font-weight:600;font-size:.92rem}
 .task .grow .t-sub{font-size:.76rem;color:var(--muted)}
 .group-h{margin:18px 2px 8px;font-size:.78rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+.done-card{
+  display:flex;align-items:center;gap:10px;color:var(--green-deep);
+  background:var(--green-soft);border:1px solid rgba(44,106,62,.2);box-shadow:none;
+}
+.done-card svg{width:18px;height:18px;color:var(--green);flex:none}
 
 /* --- Детки --- */
 .child-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);width:100%;text-align:left}
@@ -297,19 +302,21 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   font-size:.8rem;box-shadow:var(--shadow);padding:2px;min-width:0;
 }
-.cal-day .dots{display:flex;gap:2px;height:6px;align-items:center}
-.cal-day .dot{width:6px;height:6px;border-radius:50%;flex:none}
+.cal-day .dots{display:flex;gap:2px;height:7px;align-items:center}
+.cal-day .dot{width:7px;height:7px;border-radius:50%;flex:none}
 .cal-day.sel{background:linear-gradient(135deg,var(--green),var(--green-2));border-color:transparent;color:#fff;font-weight:700;box-shadow:0 4px 12px rgba(44,106,62,.35)}
 .cal-day.today .num{text-decoration:underline;text-underline-offset:3px}
 .cal-day.out{opacity:.3;background:transparent;box-shadow:none;border-color:transparent}
 .dot.w{background:#4a90d9}
-.dot.f{background:var(--green-2)}
+.dot.f{background:#4caf6e}
 .dot.r{background:var(--terra)}
-.dot.p{background:transparent;border:1.5px solid var(--muted);width:5px;height:5px}
+.dot.pw{background:transparent;border:1.6px solid #4a90d9;width:6px;height:6px}
+.dot.pf{background:transparent;border:1.6px solid #4caf6e;width:6px;height:6px}
+.dot.po{background:transparent;border:1.6px solid var(--terra);width:6px;height:6px}
 .cal-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.75rem;color:var(--muted)}
 .cal-legend span{display:inline-flex;align-items:center;gap:5px}
-.cal-legend .dot{width:8px;height:8px;border-radius:50%;flex:none}
-.cal-legend .dot.p{width:7px;height:7px}
+.cal-legend .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.cal-legend .dot.pw,.cal-legend .dot.pf,.cal-legend .dot.po{width:8px;height:8px}
 
 /* --- Пустое состояние --- */
 .empty{text-align:center;padding:44px 20px;color:var(--muted)}
@@ -12912,7 +12919,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.5.1';
+const APP_VER = '1.5.2';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13038,6 +13045,11 @@ function childrenOf(id) { return state.plants.filter(p => p.parentId === id); }
 /* Растения в «Истории»: продано, подарено, не прижилось — вне коллекции, без новых событий */
 function isArchived(p) { return !!p && ['sold', 'gifted', 'lost'].includes(p.status); }
 function activePlants() { return state.plants.filter(p => !isArchived(p)); }
+/* есть ли уже событие этого типа сегодня — защита от дублей при повторных тапах */
+function hasEventToday(pid, type) {
+  const t = todayISO();
+  return state.events.some(e => e.plantId === pid && e.type === type && e.date === t);
+}
 
 function lastEventDate(pid, type) {
   const list = eventsByPlant().get(pid) || [];
@@ -13513,9 +13525,11 @@ VIEWS.home = function () {
 VIEWS.today = function () {
   const today = todayISO();
   const tasks = careTasks();
-  const overdue = tasks.filter(t => t.due < today);
-  const dueToday = tasks.filter(t => t.due === today);
-  const soon = tasks.filter(t => t.due > today && t.due <= addDays(today, 7));
+  const doneNow = t => t.last === today; // отмечено сегодня — убираем из списка
+  const overdue = tasks.filter(t => t.due < today && !doneNow(t));
+  const dueToday = tasks.filter(t => t.due === today && !doneNow(t));
+  const soon = tasks.filter(t => t.due > today && t.due <= addDays(today, 7) && !doneNow(t));
+  const doneToday = tasks.filter(doneNow).length;
 
   let html = topbar('Сегодня', 'полив и подкормка по расписанию', true);
 
@@ -13543,6 +13557,10 @@ VIEWS.today = function () {
   } else if (!overdue.length && !dueToday.length) {
     html += '<div class="empty" style="padding-top:26px">' + icon('check') + '<h3>Всё сделано</h3><p>Ближайшие дела показаны ниже.</p></div>';
   }
+  if (doneToday) {
+    html += '<div class="card done-card" style="margin-top:14px">' + icon('check') +
+      '<span>Сделано сегодня: ' + doneToday + '</span></div>';
+  }
   html += '<div class="btn-row" style="margin-top:18px"><button class="btn ghost block" onclick="App.go(\'#/calendar\')">' + icon('calendar') + ' Календарь ухода</button></div>';
   setView(html);
 };
@@ -13550,6 +13568,11 @@ VIEWS.today = function () {
 async function doneTask(kind, pid) {
   const p = plantById(pid);
   if (!p || isArchived(p)) return;
+  if (hasEventToday(pid, kind)) {
+    toast((kind === 'watering' ? 'Полив' : 'Подкормка') + ' уже записан сегодня');
+    render();
+    return;
+  }
   await addEvent(pid, kind, todayISO(), '');
   await touchPlant(p);
   toast(kind === 'watering' ? 'Полив записан' : 'Подкормка записана');
@@ -13708,6 +13731,7 @@ async function quickAction(pid, type) {
   const p = plantById(pid);
   if (!p) return;
   if (isArchived(p)) { toast('Растение в истории — события недоступны'); return; }
+  if (hasEventToday(pid, type)) { toast(ETYPES[type][0] + ' — уже записано сегодня'); return; }
   await addEvent(pid, type, todayISO(), '');
   await touchPlant(p);
   toast(ETYPES[type][0] + ' — записано ' + fmtDateShort(todayISO()));
@@ -13924,13 +13948,23 @@ function eventDialog(pid) {
     ev.target.value = '';
   });
   sheet.querySelector('#evSave').addEventListener('click', async () => {
-    await addEvent(pid, typeSel.value, sheet.querySelector('#evDate').value || todayISO(),
+    const evType = typeSel.value;
+    const evDate = sheet.querySelector('#evDate').value || todayISO();
+    await addEvent(pid, evType, evDate,
       sheet.querySelector('#evComment').value.trim(), evPhoto,
       moneyWrap.hidden ? '' : sheet.querySelector('#evMoney').value,
       volWrap.hidden ? '' : sheet.querySelector('#evVolume').value);
     await touchPlant(p);
     closeModal();
-    toast('Запись добавлена в историю');
+    // продажа или подарок из «Новой записи» — растение уходит в Историю
+    if (evType === 'sale' || evType === 'gift') {
+      p.status = evType === 'sale' ? 'sold' : 'gifted';
+      p.soldAt = evDate;
+      await dbPut('plants', p);
+      toast(evType === 'sale' ? 'Продажа записана — растение в Истории' : 'Подарено — растение в Истории');
+    } else {
+      toast('Запись добавлена в историю');
+    }
     render();
   });
 }
@@ -14414,7 +14448,11 @@ VIEWS.calendar = function () {
     if (types.has('watering')) dots += '<span class="dot w"></span>';
     if (types.has('feeding')) dots += '<span class="dot f"></span>';
     if (types.has('repot')) dots += '<span class="dot r"></span>';
-    if (planned[iso]) dots += '<span class="dot p"></span>';
+    if (planned[iso]) {
+      const ps = planned[iso];
+      const cls = ps.some(t => t.due < today) ? 'po' : (ps.some(t => t.kind === 'watering') ? 'pw' : 'pf');
+      dots += '<span class="dot ' + cls + '"></span>';
+    }
     cells += '<button class="cal-day' + (iso === _calSel ? ' sel' : '') + (iso === today ? ' today' : '') + '" onclick="calSel(\'' + iso + '\')">' +
       '<span class="num">' + dnum + '</span>' + (dots ? '<span class="dots">' + dots + '</span>' : '') + '</button>';
   }
@@ -14429,7 +14467,9 @@ VIEWS.calendar = function () {
     '<span><span class="dot w"></span> полив</span>' +
     '<span><span class="dot f"></span> подкормка</span>' +
     '<span><span class="dot r"></span> пересадка</span>' +
-    '<span><span class="dot p"></span> запланировано</span></div>';
+    '<span><span class="dot pw"></span> полив по плану</span>' +
+    '<span><span class="dot pf"></span> подкормка по плану</span>' +
+    '<span><span class="dot po"></span> просрочено</span></div>';
 
   const selEvs = (byDay[_calSel] || []).slice().sort((a, b) => (a.type < b.type ? -1 : 1));
   const selPlan = planned[_calSel] || [];
@@ -14448,7 +14488,7 @@ VIEWS.calendar = function () {
     html += '<h2 class="section-h">Запланировано на этот день</h2><div class="card">' + selPlan.map(t =>
       '<div class="tl-item"><span class="tl-ico">' + icon(t.kind === 'watering' ? 'drop' : 'leaf') + '</span>' +
       '<div class="grow"><div class="tl-title">' + esc(t.plant.name) + '</div>' +
-      '<div class="tl-date">' + (t.kind === 'watering' ? 'Полив' : 'Подкормка') + '</div></div>' +
+      '<div class="tl-date">' + (t.kind === 'watering' ? 'Полив' : 'Подкормка') + (t.due < today ? ' · просрочено' : '') + '</div></div>' +
       '<button class="btn sm" onclick="doneTask(\'' + t.kind + '\',\'' + esc(t.plant.id) + '\')">' + icon('check') + ' Готово</button></div>').join('') + '</div>';
   }
   if (!selEvs.length && !selPlan.length) {
