@@ -299,7 +299,7 @@ body.modal-open{overflow:hidden}
     display:flex;align-items:center;gap:3mm;padding:2mm 3mm;
     page-break-inside:avoid;overflow:hidden;
   }
-  .label svg{width:var(--qr);height:var(--qr);flex:none}
+  .label svg,.label .qrimg{width:var(--qr);height:var(--qr);flex:none}
   .label .t{font-family:system-ui,sans-serif;min-width:0}
   .label .n{font-weight:700;font-size:var(--fontN);line-height:1.15;word-break:break-word}
   .label .s{font-size:calc(var(--fontN) - .9mm);color:#555;line-height:1.2}
@@ -12807,7 +12807,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.3.0';
+const APP_VER = '1.4.0';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -12899,6 +12899,17 @@ async function loadAll() {
   state.plants = await dbAll('plants');
   state.events = await dbAll('events');
   _eventsByPlant = null;
+  // Разовая миграция v1.4.0: у всех существующих растений QR считается выпущенным —
+  // PNG закрепляется в карточке. Код детерминированный (по ID), поэтому совпадает
+  // с уже наклеенными наклейками. Новые растения выпускают код вручную.
+  if (!localStorage.getItem('florapass-qr-migrated')) {
+    for (const p of state.plants) {
+      if (!p.qrPng) {
+        try { await issueQr(p); } catch (e) { /* без canvas — повтор при следующем запуске */ }
+      }
+    }
+    try { localStorage.setItem('florapass-qr-migrated', '1'); } catch (e) { /* приватный режим */ }
+  }
 }
 
 function eventsByPlant() {
@@ -13164,6 +13175,47 @@ function downloadDataUrl(dataUrl, filename) {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
+function loadImg(src) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = src;
+  });
+}
+
+/* Первый выпуск QR: PNG закрепляется за растением в карточке.
+   Повторно не вызывается — код остаётся одним и тем же навсегда. */
+async function issueQr(p) {
+  if (p.qrPng) return;
+  p.qrPng = labelStripPngDataUrl([p]);
+  p.qrIssuedAt = todayISO();
+  await dbPut('plants', p);
+}
+
+/* Вертикальный лист из готовых PNG-наклеек с пунктирными линиями отреза */
+async function stripStackPng(dataUrls) {
+  const imgs = await Promise.all(dataUrls.map(loadImg));
+  const W = Math.max(...imgs.map(i => i.naturalWidth));
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = imgs.reduce((s, i) => s + i.naturalHeight, 0);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  let y = 0;
+  imgs.forEach((img, i) => {
+    ctx.drawImage(img, 0, y);
+    y += img.naturalHeight;
+    if (i < imgs.length - 1) {
+      ctx.strokeStyle = '#b8b8b8'; ctx.lineWidth = 2; ctx.setLineDash([7, 7]);
+      ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(W - 40, y); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  });
+  return c.toDataURL('image/png');
+}
+
 /* ---------- Уведомления ---------- */
 async function enableNotifications() {
   if (!('Notification' in window)) { toast('Уведомления не поддерживаются этим браузером'); return; }
@@ -13387,6 +13439,10 @@ VIEWS.plant = function (id) {
     '<div style="font-size:.78rem;color:var(--muted);margin-top:8px;display:flex;gap:12px;flex-wrap:wrap">' +
     '<span>' + icon('qr', 'inl') + ' ' + esc(p.id) + '</span>' +
     '<span>в коллекции с ' + fmtDateShort(p.purchaseDate || p.createdAt) + '</span></div>' +
+    '<div onclick="App.go(\'#/qr/' + esc(p.id) + '\')" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:.8rem;cursor:pointer;display:flex;align-items:center;gap:6px;' +
+    (p.qrPng
+      ? 'color:var(--green)">' + icon('check', 'inl') + ' QR-паспорт выпущен ' + fmtDateShort(p.qrIssuedAt || p.createdAt) + ' · PNG хранится в карточке</div>'
+      : 'color:var(--terra)">' + icon('qr', 'inl') + ' QR не выпущен — нажмите, чтобы сгенерировать и закрепить</div>') +
     '</div></div>';
 
   // Продано / подарено — баннер
@@ -13974,7 +14030,7 @@ function buildPrint(ids, size) {
   const cells = ids.map(pid => {
     const p = plantById(pid);
     if (!p) return '';
-    return '<div class="label">' + qrSvg(urlFor(p.id)) +
+    return '<div class="label">' + (p.qrPng ? '<img class="qrimg" src="' + p.qrPng + '" alt="">' : qrSvg(urlFor(p.id))) +
       '<div class="t"><div class="n">' + esc(p.name) + '</div>' +
       (p.species ? '<div class="s">' + esc(p.species) + '</div>' : '') +
       '<div class="c">' + esc(p.id) + '</div></div></div>';
@@ -13984,18 +14040,22 @@ function buildPrint(ids, size) {
   setTimeout(() => window.print(), 80);
 }
 
-function printLabels() {
+async function printLabels() {
   const ids = [...document.querySelectorAll('.lblc')].filter(b => b.checked).map(b => b.value);
   if (!ids.length) { toast('Отметьте хотя бы одно растение'); return; }
-  const size = document.getElementById('lblSize').value;
-  buildPrint(ids, size);
+  for (const id of ids) {
+    const pl = plantById(id);
+    if (pl && !pl.qrPng) await issueQr(pl);
+  }
+  buildPrint(ids, document.getElementById('lblSize').value);
 }
 
-function downloadLabelsPng() {
+async function downloadLabelsPng() {
   const ids = [...document.querySelectorAll('.lblc')].filter(b => b.checked).map(b => b.value);
   if (!ids.length) { toast('Отметьте хотя бы одно растение'); return; }
   const plants = ids.map(plantById).filter(Boolean);
-  downloadDataUrl(labelStripPngDataUrl(plants), 'FloraPass-наклейки-' + plants.length + '.png');
+  for (const pl of plants) await issueQr(pl);
+  downloadDataUrl(await stripStackPng(plants.map(pl => pl.qrPng)), 'FloraPass-наклейки-' + plants.length + '.png');
   toast('Сохраняю PNG: ' + plants.length + ' накл.');
 }
 
@@ -14003,15 +14063,26 @@ function downloadLabelsPng() {
 VIEWS.qr = function (id) {
   const p = plantById(id);
   if (!p) { toast('Растение не найдено'); return go('#/'); }
-  setView(topbar('QR-паспорт', esc(p.name), true) +
-    '<div class="qr-box" style="margin-top:14px">' + qrSvg(urlFor(p.id)) +
-    '<div style="font-weight:700;margin-top:14px;font-size:1.05rem">' + esc(p.name) + '</div>' +
-    '<div class="qr-code">' + esc(p.id) + '</div></div>' +
-    '<div class="btn-row"><button class="btn" id="pngBtn1">' + icon('image') + ' Скачать PNG · 1 код</button>' +
-    '<button class="btn" id="pngBtn5">' + icon('image') + ' Скачать PNG · 5 кодов</button></div>' +
-    '<div class="btn-row"><button class="btn ghost" id="shareBtn">' + icon('share') + ' Поделиться</button></div>' +
-    '<div class="card" style="margin-top:14px;display:flex;gap:10px">' + icon('info') +
-    '<p style="font-size:.82rem;color:var(--muted)">PNG сохраняется в «Загрузки» телефона: наклейка с QR, именем и линией отреза. Наклейте код на горшок или бирку — камера телефона откроет карточку, встроенный сканер найдёт растение даже без интернета. Печать — из «Наклейки с QR» в разделе «Ещё».</p></div>');
+  const issued = !!p.qrPng;
+  setView(topbar(issued ? 'QR-паспорт' : 'Выпуск QR-паспорта', esc(p.name), true) +
+    (issued
+      ? '<div class="qr-box" style="margin-top:14px"><img src="' + p.qrPng + '" style="width:100%;max-width:420px;border-radius:8px" alt="QR-паспорт">' +
+        '<div style="font-weight:700;margin-top:12px;font-size:1.05rem">' + esc(p.name) + '</div>' +
+        '<div class="qr-code">' + esc(p.id) + '</div>' +
+        '<div style="font-size:.78rem;color:var(--muted);margin-top:8px">Выпущен ' + fmtDateShort(p.qrIssuedAt || p.createdAt) + ' · закреплён за растением</div></div>' +
+        '<div class="btn-row"><button class="btn" id="pngBtn1">' + icon('image') + ' Скачать PNG</button>' +
+        '<button class="btn" id="pngBtn5">' + icon('image') + ' PNG · 5 копий</button></div>' +
+        '<div class="btn-row"><button class="btn ghost" id="shareBtn">' + icon('share') + ' Поделиться</button></div>' +
+        '<div class="card" style="margin-top:14px;display:flex;gap:10px">' + icon('info') +
+        '<p style="font-size:.82rem;color:var(--muted)">Код закреплён и хранится в карточке: если наклейка потеряется — скачайте PNG отсюда и наклейте заново. Перегенерация закрыта, чтобы код на горшке всегда совпадал с приложением.</p></div>'
+      : '<div class="qr-box" style="margin-top:14px">' + qrSvg(urlFor(p.id)) +
+        '<div style="font-weight:700;margin-top:14px;font-size:1.05rem">' + esc(p.name) + '</div>' +
+        '<div class="qr-code">' + esc(p.id) + '</div></div>' +
+        '<div class="btn-row"><button class="btn" id="pngBtn1">' + icon('image') + ' Сгенерировать · 1 код</button>' +
+        '<button class="btn" id="pngBtn5">' + icon('image') + ' Сгенерировать · 5 кодов</button></div>' +
+        '<div class="btn-row"><button class="btn ghost" id="shareBtn">' + icon('share') + ' Поделиться</button></div>' +
+        '<div class="card" style="margin-top:14px;display:flex;gap:10px">' + icon('info') +
+        '<p style="font-size:.82rem;color:var(--muted)">При первом скачивании код закрепится за растением навсегда: PNG сохранится в карточке, а генерация закроется. Наклейте код на горшок или бирку — камера телефона откроет карточку, встроенный сканер найдёт растение даже без интернета.</p></div>'));
   document.getElementById('shareBtn').addEventListener('click', async () => {
     const url = urlFor(p.id);
     try {
@@ -14022,13 +14093,17 @@ VIEWS.qr = function (id) {
       }
     } catch (e) { /* отмена */ }
   });
-  document.getElementById('pngBtn1').addEventListener('click', () => {
-    downloadDataUrl(labelStripPngDataUrl([p]), 'FloraPass-' + p.id + '.png');
-    toast('Сохраняю PNG в загрузки');
+  document.getElementById('pngBtn1').addEventListener('click', async () => {
+    await issueQr(p);
+    downloadDataUrl(p.qrPng, 'FloraPass-' + p.id + '.png');
+    toast('Код закреплён · PNG в загрузках');
+    render();
   });
-  document.getElementById('pngBtn5').addEventListener('click', () => {
-    downloadDataUrl(labelStripPngDataUrl([p, p, p, p, p]), 'FloraPass-' + p.id + '-5копий.png');
-    toast('Сохраняю лист из 5 наклеек');
+  document.getElementById('pngBtn5').addEventListener('click', async () => {
+    await issueQr(p);
+    downloadDataUrl(await stripStackPng(Array(5).fill(p.qrPng)), 'FloraPass-' + p.id + '-5копий.png');
+    toast('Код закреплён · лист из 5 наклеек в загрузках');
+    render();
   });
 };
 
