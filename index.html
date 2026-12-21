@@ -277,6 +277,8 @@ body.modal-open{overflow:hidden}
 .qr-box{background:var(--surface);border-radius:var(--radius);padding:22px;text-align:center;box-shadow:var(--shadow)}
 .qr-box svg{width:min(64vw,260px);height:min(64vw,260px);margin:0 auto}
 .qr-code{font-size:.8rem;color:var(--muted);letter-spacing:1.5px;margin-top:8px}
+/* чёткие рёбра модулей QR без мыла при масштабировании */
+.qr-box svg,.labels svg,.label svg{shape-rendering:crispEdges}
 
 /* --- Печать наклеек --- */
 #printRoot{display:none}
@@ -12805,7 +12807,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.2.0';
+const APP_VER = '1.3.0';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13114,6 +13116,52 @@ function qrPngDataUrl(text, px) {
     if (qr.isDark(r, col)) ctx.fillRect(4 * cell + col * cell, 4 * cell + r * cell, cell, cell);
   }
   return c.toDataURL('image/png');
+}
+
+/* Наклейка-полоса: QR + имя + вид + ID, по одной в строке, между ними линия отреза.
+   Используется для скачивания PNG: 1 код, 5 копий одного растения, лист выбранных. */
+function labelStripPngDataUrl(plants) {
+  const W = 1000, PAD = 40, QR = 220, CELLH = 300;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = PAD * 2 + plants.length * CELLH - 20;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  plants.forEach((p, i) => {
+    const y = PAD + i * CELLH;
+    const qr = qrcode(0, 'M');
+    qr.addData(urlFor(p.id)); qr.make();
+    const n = qr.getModuleCount();
+    const cell = Math.max(2, Math.floor(QR / n)); // целые модули — QR остаётся резким
+    const qs = cell * n;
+    const qx = PAD + Math.floor((QR - qs) / 2), qy = y + Math.floor((CELLH - qs) / 2);
+    ctx.fillStyle = '#1a2b1e';
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++)
+      if (qr.isDark(r, col)) ctx.fillRect(qx + col * cell, qy + r * cell, cell, cell);
+    const tx = PAD + QR + 34, tw = W - tx - PAD;
+    ctx.fillStyle = '#1a2b1e';
+    ctx.font = '700 46px Georgia, "Times New Roman", serif';
+    ctx.fillText(p.name, tx, y + 100, tw);
+    ctx.fillStyle = '#5b6b57';
+    ctx.font = '30px system-ui, sans-serif';
+    if (p.species) ctx.fillText(p.species, tx, y + 152, tw);
+    ctx.fillStyle = '#7a8676';
+    ctx.font = '28px ui-monospace, monospace';
+    ctx.fillText(p.id, tx, y + 206);
+    if (i < plants.length - 1) {
+      ctx.strokeStyle = '#b8b8b8'; ctx.lineWidth = 2; ctx.setLineDash([7, 7]);
+      ctx.beginPath(); ctx.moveTo(PAD, y + CELLH); ctx.lineTo(W - PAD, y + CELLH); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  });
+  return c.toDataURL('image/png');
+}
+
+function downloadDataUrl(dataUrl, filename) {
+  const a = document.createElement('a');
+  a.href = dataUrl; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
 }
 
 /* ---------- Уведомления ---------- */
@@ -13895,7 +13943,8 @@ VIEWS.labels = function () {
       (['sold', 'gifted', 'lost'].includes(p.status) ? '' : ' checked') + ' onchange="lblCountUpdate()">' +
       '<span class="grow"><span class="name">' + esc(p.name) + '</span><div class="sub">' + esc(p.species || '') + (p.species ? ' · ' : '') + esc(p.id) + '</div></span></label>'
     ).join('') + '</div>' +
-    '<div class="btn-row"><button class="btn block" onclick="printLabels()">' + icon('download') + ' Печать · <span id="lblCount">0</span></button></div></div>' +
+    '<div class="btn-row"><button class="btn block" onclick="printLabels()">' + icon('download') + ' Печать · <span id="lblCount">0</span></button>' +
+    '<button class="btn ghost block" onclick="downloadLabelsPng()">' + icon('image') + ' Скачать PNG</button></div></div>' +
     '<div class="card" style="margin-top:12px;display:flex;gap:10px">' + icon('info') +
     '<p style="font-size:.82rem;color:var(--muted)">В диалоге печати выберите формат A4 и поля «Нет». Наклейте код на горшок: камера телефона откроет карточку растения, встроенный сканер работает даже офлайн. Пунктирная рамка — линия вырезания.</p></div>';
   setView(html);
@@ -13942,6 +13991,14 @@ function printLabels() {
   buildPrint(ids, size);
 }
 
+function downloadLabelsPng() {
+  const ids = [...document.querySelectorAll('.lblc')].filter(b => b.checked).map(b => b.value);
+  if (!ids.length) { toast('Отметьте хотя бы одно растение'); return; }
+  const plants = ids.map(plantById).filter(Boolean);
+  downloadDataUrl(labelStripPngDataUrl(plants), 'FloraPass-наклейки-' + plants.length + '.png');
+  toast('Сохраняю PNG: ' + plants.length + ' накл.');
+}
+
 /* ================= QR-ЭКРАН ================= */
 VIEWS.qr = function (id) {
   const p = plantById(id);
@@ -13950,11 +14007,11 @@ VIEWS.qr = function (id) {
     '<div class="qr-box" style="margin-top:14px">' + qrSvg(urlFor(p.id)) +
     '<div style="font-weight:700;margin-top:14px;font-size:1.05rem">' + esc(p.name) + '</div>' +
     '<div class="qr-code">' + esc(p.id) + '</div></div>' +
-    '<div class="btn-row"><button class="btn" onclick="buildPrint([\'' + esc(p.id) + '\'],\'24\')">' + icon('download') + ' Печать наклейки</button></div>' +
-    '<div class="btn-row"><button class="btn ghost" id="shareBtn">' + icon('share') + ' Поделиться</button>' +
-    '<button class="btn ghost" id="pngBtn">' + icon('image') + ' Скачать PNG</button></div>' +
+    '<div class="btn-row"><button class="btn" id="pngBtn1">' + icon('image') + ' Скачать PNG · 1 код</button>' +
+    '<button class="btn" id="pngBtn5">' + icon('image') + ' Скачать PNG · 5 кодов</button></div>' +
+    '<div class="btn-row"><button class="btn ghost" id="shareBtn">' + icon('share') + ' Поделиться</button></div>' +
     '<div class="card" style="margin-top:14px;display:flex;gap:10px">' + icon('info') +
-    '<p style="font-size:.82rem;color:var(--muted)">Наклейте код на горшок или бирку. Штатная камера телефона откроет карточку по ссылке, встроенный сканер найдёт растение даже без интернета.</p></div>');
+    '<p style="font-size:.82rem;color:var(--muted)">PNG сохраняется в «Загрузки» телефона: наклейка с QR, именем и линией отреза. Наклейте код на горшок или бирку — камера телефона откроет карточку, встроенный сканер найдёт растение даже без интернета. Печать — из «Наклейки с QR» в разделе «Ещё».</p></div>');
   document.getElementById('shareBtn').addEventListener('click', async () => {
     const url = urlFor(p.id);
     try {
@@ -13965,11 +14022,13 @@ VIEWS.qr = function (id) {
       }
     } catch (e) { /* отмена */ }
   });
-  document.getElementById('pngBtn').addEventListener('click', () => {
-    const a = document.createElement('a');
-    a.href = qrPngDataUrl(urlFor(p.id), 768);
-    a.download = 'FloraPass-' + p.id + '.png';
-    a.click();
+  document.getElementById('pngBtn1').addEventListener('click', () => {
+    downloadDataUrl(labelStripPngDataUrl([p]), 'FloraPass-' + p.id + '.png');
+    toast('Сохраняю PNG в загрузки');
+  });
+  document.getElementById('pngBtn5').addEventListener('click', () => {
+    downloadDataUrl(labelStripPngDataUrl([p, p, p, p, p]), 'FloraPass-' + p.id + '-5копий.png');
+    toast('Сохраняю лист из 5 наклеек');
   });
 };
 
