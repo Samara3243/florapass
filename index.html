@@ -13077,7 +13077,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.10.0';
+const APP_VER = '1.10.1';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13622,7 +13622,7 @@ const AI_PHOTO_DEPTH = 4;    // фото прикрепляем только к 
 const AI_PROVIDERS = {
   gemini: {
     name: 'Google Gemini',
-    defModel: 'gemini-2.5-flash',
+    defModel: 'gemini-3.8-flash',
     hint: 'Бесплатный ключ из Google AI Studio (aistudio.google.com/apikey). Из России работает только при включённом VPN на телефоне.',
   },
   openrouter: {
@@ -13844,11 +13844,18 @@ function aiGeminiContents(hist) {
 }
 
 async function aiChatGemini(cfg, sys, hist) {
-  const models = [cfg.model || AI_PROVIDERS.gemini.defModel, 'gemini-2.0-flash']
-    .filter((m, i, a) => m && a.indexOf(m) === i);
+  // Очередь моделей: пользовательская → актуальная по умолчанию → модели,
+  // которые сам Google рекомендует в текстах ошибок об устаревании
+  // («...use models/gemini-3.8-flash» — парсим и пробуем автоматически).
+  const tried = {};
+  const queue = [];
+  const want = m => { if (m && !tried[m]) { tried[m] = 1; queue.push(m); } };
+  want(cfg.model);
+  want(AI_PROVIDERS.gemini.defModel);
   let lastMsg = '';
-  for (let i = 0; i < models.length; i++) {
-    const m = models[i];
+  let i = 0;
+  while (i < queue.length && i < 6) {
+    const m = queue[i++];
     let res;
     try {
       res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(cfg.key), {
@@ -13866,21 +13873,26 @@ async function aiChatGemini(cfg, sys, hist) {
     if (res.ok) {
       const j = await res.json();
       const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
-      const out = parts.map(x => x.text || '').join('').trim();
+      const out = parts.filter(x => !x.thought).map(x => x.text || '').join('').trim();
       if (out) return out;
       lastMsg = 'Модель вернула пустой ответ';
       continue;
     }
     let msg = '';
     try { msg = (await res.json()).error.message || ''; } catch (e) { msg = ''; }
-    if (res.status === 404 && i < models.length - 1) { lastMsg = msg; continue; }
+    // Google называет старую модель в начале текста, а актуальную — в конце
+    // («...use models/gemini-3.8-flash»); берём упоминания с конца
+    const recs = (msg.match(/models\/([a-z0-9.\-]+)/gi) || []).map(s => s.replace(/^models\//i, '')).reverse();
+    for (const r of recs) want(r);
+    if (res.status === 404 && queue.slice(i).length) { lastMsg = msg; continue; }
     if (res.status === 400 && /API key not valid/i.test(msg)) throw new Error('Ключ отклонён Google (API key not valid). Проверьте ключ: Ещё → ИИ-чат.');
     if (res.status === 400 && /USER_LOCATION|unsupported|location/i.test(msg)) throw new Error('Google не обслуживает ваш регион — включите VPN на телефоне или перейдите на OpenRouter.');
     if (res.status === 403) throw new Error('Доступ запрещён (403). Проверьте ключ и включите VPN.');
     if (res.status === 429) throw new Error('Дневной лимит бесплатных запросов исчерпан — попробуйте позже.');
+    if (res.status === 404) throw new Error('Модель «' + m + '» устарела, авто-подбор не сработал. Откройте «Ещё → ИИ-чат» и укажите актуальную модель (сейчас это ' + AI_PROVIDERS.gemini.defModel + ') или обновите приложение (закройте и заново откройте его дважды).');
     throw new Error(msg || 'Ошибка Gemini: ' + res.status);
   }
-  throw new Error(lastMsg || 'Модель недоступна');
+  throw new Error('Модели Gemini обновились, авто-подбор не сработал. Откройте «Ещё → ИИ-чат» и укажите актуальную модель (сейчас это ' + AI_PROVIDERS.gemini.defModel + ') или обновите приложение (закройте и заново откройте его дважды).');
 }
 
 async function aiChatOpenRouter(cfg, sys, hist) {
