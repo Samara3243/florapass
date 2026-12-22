@@ -16,7 +16,7 @@
 /* ===== FloraPass — тёмная ботаническая тема (по референсу) ===== */
 :root{
   --bg:#0c130f; --surface:#141f18; --surface2:#1b2a20; --ink:#eef4ec; --muted:#8ea294; --line:#223328;
-  --green-deep:#8fe6ab; --green:#2fca77; --green-2:#3fe18b; --green-soft:#17301f;
+  --green-deep:#9ed0b2; --green:#2eb273; --green-2:#3cc37f; --green-soft:#17301f;
   --gold:#d4af37;
   --terra:#ff8f5e; --terra-soft:#33231a;
   --amber:#ffce67; --amber-soft:#2d2715;
@@ -32,8 +32,8 @@ html{-webkit-text-size-adjust:100%}
 body{
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   background:
-    radial-gradient(1100px 480px at 110% -8%, rgba(47,202,119,.10), transparent 55%),
-    radial-gradient(900px 420px at -20% 6%, rgba(47,202,119,.05), transparent 50%),
+    radial-gradient(1100px 480px at 110% -8%, rgba(46,178,115,.08), transparent 55%),
+    radial-gradient(900px 420px at -20% 6%, rgba(46,178,115,.04), transparent 50%),
     var(--bg);
   background-attachment:fixed;
   color:var(--ink);line-height:1.45;min-height:100vh;
@@ -51,9 +51,9 @@ svg.inl{width:14px;height:14px;vertical-align:-2px;display:inline-block}
 
 #app{max-width:720px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative}
 @media(min-width:720px){#app{box-shadow:0 0 90px rgba(0,0,0,.55)}}
-main{flex:1;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+#view{flex:1;min-height:0;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 #view{animation:viewIn .3s ease both}
-@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes viewIn{from{opacity:0}to{opacity:1}}
 
 /* --- Шапка: крупное приветствие на фоне, как в референсе --- */
 .topbar{
@@ -77,7 +77,7 @@ main{flex:1;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
 .avatar{
   width:42px;height:42px;border-radius:50%;flex:none;
   background:linear-gradient(150deg,var(--green-soft),#0f1d14);
-  border:1px solid rgba(47,202,119,.35);color:var(--green);
+  border:1px solid rgba(46,178,115,.3);color:var(--green);
   display:flex;align-items:center;justify-content:center;
 }
 .avatar svg{width:22px;height:22px}
@@ -86,13 +86,13 @@ main{flex:1;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
 .hero{
   position:relative;overflow:hidden;margin-top:14px;
   background:linear-gradient(150deg,#1e3d29 0%,#142a1c 62%,#0f2016 100%);
-  border:1px solid rgba(47,202,119,.22);
+  border:1px solid rgba(46,178,115,.2);
   border-radius:26px;padding:22px 20px;
   box-shadow:0 14px 34px rgba(0,0,0,.4);
 }
 .hero::before{
   content:'';position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;
-  background:radial-gradient(circle,rgba(63,225,139,.16),transparent 65%);
+  background:radial-gradient(circle,rgba(60,195,127,.13),transparent 65%);
 }
 .hero-t{position:relative;z-index:1;max-width:78%}
 .hero h2{font-size:1.32rem;line-height:1.2;color:#f4f9f2}
@@ -137,12 +137,12 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .tab.scan{justify-content:center;align-items:flex-end}
 .fab{
   width:62px;height:62px;border-radius:50%;
-  background:linear-gradient(145deg,#46e893 0%,#23b765 100%);
+  background:linear-gradient(145deg,#38cd82 0%,#1e9a58 100%);
   color:#08130b;
   display:flex;align-items:center;justify-content:center;
   margin-top:-26px;margin-bottom:2px;
   border:6px solid var(--bg);
-  box-shadow:0 12px 28px rgba(47,202,119,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  box-shadow:0 12px 28px rgba(30,154,88,.32),inset 0 1px 0 rgba(255,255,255,.3);
   transition:transform .15s;
 }
 .tab.scan:active .fab{transform:scale(.94)}
@@ -263,13 +263,13 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
   transition:border-color .15s,box-shadow .15s;
 }
 .field input:focus,.field select:focus,.field textarea:focus{
-  border-color:var(--green);box-shadow:0 0 0 3px rgba(47,202,119,.16);
+  border-color:var(--green);box-shadow:0 0 0 3px rgba(46,178,115,.15);
 }
 .field textarea{min-height:84px;resize:vertical}
 .frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .photo-pick{
   display:flex;align-items:center;gap:12px;background:var(--surface2);
-  border:1.5px dashed rgba(47,202,119,.4);border-radius:16px;padding:10px;color:var(--ink);
+  border:1.5px dashed rgba(46,178,115,.35);border-radius:16px;padding:10px;color:var(--ink);
 }
 .photo-pick img{width:64px;height:64px;object-fit:cover;border-radius:11px}
 .photo-pick .hint{font-size:.78rem;color:var(--muted)}
@@ -280,7 +280,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
   border:1px solid var(--line);border-radius:16px;padding:11px 13px;margin-top:14px;
   transition:border-color .15s,box-shadow .15s;
 }
-.search:focus-within{border-color:var(--green);box-shadow:0 0 0 3px rgba(47,202,119,.16)}
+.search:focus-within{border-color:var(--green);box-shadow:0 0 0 3px rgba(46,178,115,.15)}
 .search svg{width:18px;height:18px;color:var(--muted);flex:none}
 .search input{border:none;outline:none;background:none;flex:1;font-size:.95rem;min-width:0;color:var(--ink)}
 
@@ -309,7 +309,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .group-h{margin:18px 2px 8px;font-size:.78rem;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.8px}
 .done-card{
   display:flex;align-items:center;gap:10px;color:var(--green);
-  background:var(--green-soft);border:1px solid rgba(47,202,119,.25);box-shadow:none;
+  background:var(--green-soft);border:1px solid rgba(46,178,115,.22);box-shadow:none;
 }
 .done-card svg{width:18px;height:18px;color:var(--green);flex:none}
 
@@ -331,9 +331,9 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .scan-cam{
   position:absolute;inset:0;margin:auto;
   width:66px;height:66px;border-radius:50%;
-  background:linear-gradient(145deg,#46e893,#23b765);color:#08130b;
+  background:linear-gradient(145deg,#38cd82,#1e9a58);color:#08130b;
   display:flex;align-items:center;justify-content:center;
-  box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 0 8px rgba(47,202,119,.18);
+  box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 0 8px rgba(46,178,115,.16);
   animation:camPulse 2.2s ease-in-out infinite;
 }
 @keyframes camPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
@@ -357,14 +357,14 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 }
 .cal-day .dots{display:flex;gap:2px;height:7px;align-items:center}
 .cal-day .dot{width:7px;height:7px;border-radius:50%;flex:none}
-.cal-day.sel{background:linear-gradient(135deg,#3fe18b,#1fa75f);border-color:transparent;color:#07130b;font-weight:800;box-shadow:0 6px 16px rgba(47,202,119,.35)}
+.cal-day.sel{background:linear-gradient(135deg,#3cc37f,#1f9c5e);border-color:transparent;color:#07130b;font-weight:800;box-shadow:0 6px 16px rgba(30,154,88,.3)}
 .cal-day.today .num{text-decoration:underline;text-underline-offset:3px}
 .cal-day.out{opacity:.3;background:transparent;box-shadow:none;border-color:transparent}
 .dot.w{background:#5aa2e0}
-.dot.f{background:#3fe18b}
+.dot.f{background:#3cc37f}
 .dot.r{background:var(--terra)}
 .dot.pw{background:transparent;border:1.6px solid #5aa2e0;width:6px;height:6px}
-.dot.pf{background:transparent;border:1.6px solid #3fe18b;width:6px;height:6px}
+.dot.pf{background:transparent;border:1.6px solid #3cc37f;width:6px;height:6px}
 .dot.po{background:transparent;border:1.6px solid var(--terra);width:6px;height:6px}
 .cal-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.75rem;color:var(--muted)}
 .cal-legend span{display:inline-flex;align-items:center;gap:5px}
@@ -404,13 +404,13 @@ body.modal-open{overflow:hidden}
 
 /* --- Тост --- */
 .toast{
-  position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));
+  position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));
   transform:translateX(-50%) translateY(16px);
   background:#16241b;color:var(--ink);
   padding:12px 20px;border-radius:999px;
   font-size:.86rem;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:70;
   max-width:88vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);
-  border:1px solid rgba(47,202,119,.4);
+  border:1px solid rgba(46,178,115,.35);
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
@@ -469,7 +469,7 @@ body.modal-open{overflow:hidden}
 
 /* --- Закреплённая панель сохранения формы --- */
 .savebar{
-  position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:25;
+  position:fixed;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom));z-index:25;
   max-width:720px;margin:0 auto;padding:10px 14px;
   background:rgba(10,16,12,.92);
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
@@ -514,7 +514,7 @@ body.modal-open{overflow:hidden}
 @media (prefers-color-scheme: light){
   :root{
     --bg:#eef1ea; --surface:#ffffff; --surface2:#f0f4ec; --ink:#17241a; --muted:#5f6e62; --line:#dde4d8;
-    --green-deep:#14532d; --green:#129a54; --green-2:#0f8748; --green-soft:#dff2e3;
+    --green-deep:#1d5c38; --green:#2c7a50; --green-2:#238a58; --green-soft:#e2efe4;
     --gold:#a8841c;
     --terra:#c05a2e; --terra-soft:#fae9dd;
     --amber:#8f6c14; --amber-soft:#faf1d8;
@@ -526,8 +526,8 @@ body.modal-open{overflow:hidden}
   }
   body{
     background:
-      radial-gradient(1100px 480px at 110% -8%, rgba(18,154,84,.08), transparent 55%),
-      radial-gradient(900px 420px at -20% 6%, rgba(18,154,84,.05), transparent 50%),
+      radial-gradient(1100px 480px at 110% -8%, rgba(44,122,80,.07), transparent 55%),
+      radial-gradient(900px 420px at -20% 6%, rgba(44,122,80,.04), transparent 50%),
       var(--bg);
   }
   .card,.pcard,.stat,.cal-day,.task,.child-row,.search,.thumbs img,
@@ -537,14 +537,14 @@ body.modal-open{overflow:hidden}
   .tabbar{background:rgba(247,250,244,.94);border-top:1px solid rgba(23,36,26,.08)}
   .savebar{background:rgba(247,250,244,.94);border-top:1px solid rgba(23,36,26,.08)}
   .fab{border-color:var(--bg)}
-  .btn{background:linear-gradient(135deg,#17a45c,#0f8748);color:#fff;box-shadow:0 10px 24px rgba(15,135,72,.28)}
+  .btn{background:linear-gradient(135deg,#2f8f5b,#20714a);color:#fff;box-shadow:0 10px 24px rgba(32,113,74,.25)}
   .hero-btns .btn{background:#f1efe2;color:#0e2416;box-shadow:0 10px 24px rgba(0,0,0,.45)}
   .btn.ghost{background:var(--surface);color:var(--green)}
   .qbtn+.qbtn{border-left:1px solid rgba(23,36,26,.06)}
   .water-badge{background:rgba(255,255,255,.95);color:var(--green)}
   .water-badge.late{background:var(--terra-soft);color:var(--terra)}
   .toast{background:linear-gradient(135deg,#1c3a26,#245233);color:#fff}
-  .scan-cam{box-shadow:0 10px 26px rgba(0,0,0,.25),0 0 0 8px rgba(18,154,84,.15)}
+  .scan-cam{box-shadow:0 10px 26px rgba(0,0,0,.25),0 0 0 8px rgba(44,122,80,.15)}
 }
 
 </style>
@@ -13036,7 +13036,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.7.0';
+const APP_VER = '1.7.1';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
