@@ -13077,7 +13077,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.11.1';
+const APP_VER = '1.12.0';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13610,98 +13610,75 @@ const App = { go, back: goBack, closeModal, render };
 
 
 /* ==== app.ai.js ==== */
-/* ===== FloraPass — ИИ-чат о растении ===== */
+/* ===== FloraPass — ИИ-чат о растении (OpenRouter) ===== */
 'use strict';
 
 /* Настройки ИИ хранятся ТОЛЬКО в localStorage этого устройства:
    они не попадают в экспорт базы и никуда не передаются,
-   кроме самого запроса к выбранному ИИ при отправке сообщения.
-   Переписка чата хранится в IndexedDB (store 'chat') на устройстве. */
+   кроме самого запроса к ИИ при отправке сообщения.
+   Переписка чата хранится в IndexedDB (store 'chat') на устройстве.
+   Провайдер один — OpenRouter: работает из России без VPN,
+   приложение само выбирает живую бесплатную модель, которая умеет смотреть фото. */
 const AI_STORE_KEY = 'florapass_ai_v1';
 const AI_HIST_MAX = 14;      // сколько последних сообщений отправляем ИИ
 const AI_PHOTO_DEPTH = 4;    // фото прикрепляем только к последним N сообщениям
-const AI_PROVIDERS = {
-  gemini: {
-    name: 'Google Gemini',
-    defModel: 'gemini-3.8-flash',
-    hint: 'Бесплатный ключ из Google AI Studio (aistudio.google.com/apikey). Из России работает только при включённом VPN на телефоне.',
-  },
-  openrouter: {
-    name: 'OpenRouter',
-    defModel: 'google/gemma-4-31b-it:free',
-    hint: 'Работает из России без VPN. Шаги: 1) зайдите на openrouter.ai и создайте бесплатный аккаунт; 2) аватар вверху справа → Keys → Create Key; 3) скопируйте ключ (начинается с sk-or-) и вставьте сюда. Поле «Модель» оставьте пустым — приложение само выберет живую бесплатную, которая умеет смотреть фото.',
-  },
-};
+const OR_DEF_MODEL = 'google/gemma-4-31b-it:free'; // стартовая догадка; живую модель выбираем по открытому списку
+const OR_KEY_HINT = 'Шаги: 1) зайдите на openrouter.ai и создайте бесплатный аккаунт; 2) аватар вверху справа → Keys → Create Key; 3) скопируйте ключ (начинается с sk-or-) и вставьте сюда. Поле «Модель» оставьте пустым — приложение само выберет живую бесплатную.';
 
 function aiCfg() {
-  try { return JSON.parse(localStorage.getItem(AI_STORE_KEY) || '{}') || {}; } catch (e) { return {}; }
+  // миграция: до версии 1.12 в настройках мог остаться провайдер 'gemini' — он больше не поддерживается
+  try {
+    const c = JSON.parse(localStorage.getItem(AI_STORE_KEY) || '{}') || {};
+    return c.provider === 'openrouter' ? c : {};
+  } catch (e) { return {}; }
 }
 function aiSaveCfg(cfg) { localStorage.setItem(AI_STORE_KEY, JSON.stringify(cfg)); }
-function aiConfigured() { const c = aiCfg(); return !!(c.provider && AI_PROVIDERS[c.provider] && c.key); }
+function aiConfigured() { const c = aiCfg(); return !!(c.provider && c.key); }
 
-/* Живая проверка ключа прямо в диалоге настроек (CORS у обоих API открыт) */
-function aiCheckKey(provider, key, out) {
+/* Живая проверка ключа прямо в диалоге настроек (CORS у API открыт) */
+function aiCheckKey(key, out) {
   if (!out) return;
   if (key.length < 12) { out.style.color = 'var(--terra)'; out.textContent = 'Слишком короткий — сначала вставьте ключ.'; return; }
   out.style.color = 'var(--muted)';
   out.textContent = 'Проверяю…';
   const fail = m => { out.style.color = 'var(--terra)'; out.textContent = m; };
   const ok = m => { out.style.color = 'var(--green)'; out.textContent = m; };
-  if (provider === 'openrouter') {
-    fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' })
-      .then(async r => {
-        if (r.status === 401) return fail('Отклонён (401): ключ недействителен. Скопируйте его заново ЦЕЛИКОМ со страницы Keys — до самого конца, вместе с «sk-or-v1-…».');
-        if (!r.ok) return fail('OpenRouter ответил ' + r.status + ' — попробуйте позже.');
-        const d = ((await r.json()).data) || {};
-        ok('Ключ работает.' + (d.label ? ' Название: «' + d.label + '».' : '') + (d.is_free_tier ? ' Бесплатный тариф.' : '') + (d.limit != null ? ' Израсходовано $' + (d.usage || 0) + ' из $' + d.limit + '.' : ''));
-      })
-      .catch(() => fail('Сеть недоступна — проверьте интернет.'));
-  } else {
-    fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key), { cache: 'no-store' })
-      .then(async r => {
-        if (r.status === 400 || r.status === 403) return fail('Отклонён: ключ недействителен. Скопируйте его заново из Google AI Studio (aistudio.google.com/apikey).');
-        if (!r.ok) return fail('Google ответил ' + r.status + ' — возможно, нужен VPN.');
-        const j = await r.json();
-        ok('Ключ работает — доступно моделей: ' + ((j.models || []).length) + '.');
-      })
-      .catch(() => fail('Сеть недоступна — из России для Gemini нужен VPN.'));
-  }
+  fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' })
+    .then(async r => {
+      if (r.status === 401) return fail('Отклонён (401): ключ недействителен. Скопируйте его заново ЦЕЛИКОМ со страницы Keys — до самого конца, вместе с «sk-or-v1-…».');
+      if (!r.ok) return fail('OpenRouter ответил ' + r.status + ' — попробуйте позже.');
+      const d = ((await r.json()).data) || {};
+      ok('Ключ работает.' + (d.label ? ' Название: «' + d.label + '».' : '') + (d.is_free_tier ? ' Бесплатный тариф.' : '') + (d.limit != null ? ' Израсходовано $' + (d.usage || 0) + ' из $' + d.limit + '.' : ''));
+    })
+    .catch(() => fail('Сеть недоступна — проверьте интернет.'));
 }
 
 /* ---------- Диалог подключения ключа (из «Ещё») ---------- */
-function aiOpenSettings(pre) {
+function aiOpenSettings() {
   const cfg = aiCfg();
   const sheet = openModal(
     '<div class="sheet-h"><h3>ИИ-чат: подключение</h3><button class="iconbtn" onclick="closeModal()">' + icon('close') + '</button></div>' +
-    '<div class="field" style="margin-top:4px"><label>Провайдер</label><select id="aiProv">' +
-      Object.keys(AI_PROVIDERS).map(k => '<option value="' + k + '"' + (cfg.provider === k ? ' selected' : '') + '>' + AI_PROVIDERS[k].name + '</option>').join('') +
-    '</select></div>' +
-    '<div class="field"><label>Ключ API *</label><input id="aiKey" type="password" value="' + esc(cfg.key || '') + '" placeholder="вставьте ключ">' +
+    '<p style="font-size:.86rem;color:var(--muted);margin-top:4px">Чат работает через OpenRouter — из России без VPN. ' + OR_KEY_HINT + '</p>' +
+    '<div class="field"><label>Ключ API (sk-or-…) *</label><input id="aiKey" type="password" value="' + esc(cfg.key || '') + '" placeholder="вставьте ключ">' +
     '<div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="aiCheck">' + icon('check') + ' Проверить ключ</button><span id="aiKeyCheck" style="font-size:.85rem;color:var(--muted)"></span></div></div>' +
-    '<div class="field"><label>Модель (можно оставить пустой)</label><input id="aiModel" value="' + esc(cfg.model || '') + '" placeholder="по умолчанию — самая свежая"></div>' +
-    '<p id="aiProvHint" style="font-size:.86rem;color:var(--muted)"></p>' +
+    '<div class="field"><label>Модель (пусто = авто-подбор живой бесплатной)</label><input id="aiModel" value="' + esc(cfg.model || '') + '" placeholder="например: google/gemma-4-31b-it:free"></div>' +
     '<p style="font-size:.86rem;color:var(--muted)">Ключ и переписка хранятся только в памяти этого устройства. Фото уходит на сервер ИИ только в момент отправки сообщения.</p>' +
     '<div class="btn-row">' +
     (aiConfigured() ? '<button class="btn warn" id="aiDel">Удалить ключ</button>' : '') +
     '<button class="btn ghost" onclick="closeModal()">Отмена</button>' +
     '<button class="btn" id="aiSave">Сохранить</button></div>'
   );
-  const prov = sheet.querySelector('#aiProv'), hint = sheet.querySelector('#aiProvHint');
-  if (pre && AI_PROVIDERS[pre]) prov.value = pre;
-  const updHint = () => { hint.textContent = AI_PROVIDERS[prov.value].hint; };
-  prov.addEventListener('change', updHint); updHint();
   sheet.querySelector('#aiCheck').addEventListener('click', () =>
-    aiCheckKey(prov.value, sheet.querySelector('#aiKey').value.trim(), sheet.querySelector('#aiKeyCheck')));
+    aiCheckKey(sheet.querySelector('#aiKey').value.trim(), sheet.querySelector('#aiKeyCheck')));
   sheet.querySelector('#aiSave').addEventListener('click', () => {
     const key = sheet.querySelector('#aiKey').value.trim();
     if (key.length < 12) { toast('Ключ слишком короткий — проверьте ввод'); return; }
     const doSave = () => {
-      aiSaveCfg({ provider: prov.value, key, model: sheet.querySelector('#aiModel').value.trim() });
+      aiSaveCfg({ provider: 'openrouter', key, model: sheet.querySelector('#aiModel').value.trim() });
       closeModal(); toast('ИИ подключён'); render();
     };
-    const pref = prov.value === 'openrouter' ? 'sk-or' : 'AIza';
-    if (key.indexOf(pref) !== 0) {
-      confirmDlg('Ключ выглядит подозрительно', 'Ключи ' + AI_PROVIDERS[prov.value].name + ' начинаются с «' + pref + '». Похоже, вставлен другой ключ или не целиком. Проверьте ввод — или сохранить всё равно?', 'Сохранить', doSave);
+    if (key.indexOf('sk-or') !== 0) {
+      confirmDlg('Ключ выглядит подозрительно', 'Ключи OpenRouter начинаются с «sk-or-». Похоже, вставлен другой ключ или не целиком. Проверьте ввод — или сохранить всё равно?', 'Сохранить', doSave);
       return;
     }
     doSave();
@@ -13780,10 +13757,6 @@ function aiBubble(pid, m) {
   if (m.err && (m.errKind || '').indexOf('net') === 0) {
     // сетевой сбой — диагностика прямо из пузыря
     inner += '<div class="bub-actions"><button onclick="aiNetDiag()">' + icon('clock') + ' Проверить связь</button></div>';
-  }
-  if (m.err && m.errKind === 'net_gemini') {
-    // Gemini недоступен по сети (частый случай в РФ без VPN) — предлагаем переход в один тап
-    inner += '<div class="bub-actions"><button onclick="aiOpenSettings(\'openrouter\')">' + icon('chat') + ' Перейти на OpenRouter — работает без VPN</button></div>';
   }
   return '<div class="bub a' + (m.err ? ' err' : '') + '">' + inner +
     (m.err || _aiBusy ? '' :
@@ -13871,102 +13844,32 @@ function aiSystem(p) {
 /* ---------- Вызов ИИ ---------- */
 function aiChatCall(p, sys, hist) {
   const cfg = aiCfg();
-  if (cfg.provider === 'gemini') return aiChatGemini(cfg, sys, hist);
-  if (cfg.provider === 'openrouter') return aiChatOpenRouter(cfg, sys, hist);
-  return Promise.reject(new Error('провайдер не настроен — откройте «Ещё → ИИ-чат»'));
+  if (cfg.provider === 'openrouter' && cfg.key) return aiChatOpenRouter(cfg, sys, hist);
+  return Promise.reject(new Error('ИИ не настроен — откройте «Ещё → ИИ-чат» и вставьте ключ OpenRouter'));
 }
 
-/* История → contents для Gemini; склеиваем подряд идущие сообщения одной роли */
-function aiGeminiContents(hist) {
-  const contents = [];
-  let last = null;
-  for (const m of hist) {
-    const role = m.role === 'ai' ? 'model' : 'user';
-    const parts = [];
-    if (m.photo && m.withPhoto) parts.push({ inline_data: { mime_type: 'image/jpeg', data: m.photo.split(',')[1] } });
-    let t = m.text || '';
-    if (m.photo && !m.withPhoto) t = '[ранее было приложено фото]' + (t ? '\n' + t : '');
-    if (!t && !parts.length) continue;
-    parts.push({ text: t || '…' });
-    if (last && last.role === role) last.parts.push.apply(last.parts, parts);
-    else { last = { role, parts }; contents.push(last); }
-  }
-  return contents.length ? contents : [{ role: 'user', parts: [{ text: 'Здравствуйте!' }] }];
-}
-
-/* fetch с одной тихой повторной попыткой: мобильные сети часто рвут соединение.
-   Если не помогло — ошибка с меткой netKind (для gemini пузырь получит кнопку перехода на OpenRouter). */
-async function aiFetchRetry(url, opts, netKind) {
+/* fetch с одной тихой повторной попыткой: мобильные сети часто рвут соединение */
+async function aiFetchRetry(url, opts) {
   let res;
   try {
     res = await fetch(url, opts);
   } catch (e1) {
     if (navigator.onLine === false) {
       const e = new Error('Нет соединения с интернетом — включите интернет и отправьте сообщение снова.');
-      e.netKind = netKind; throw e;
+      e.netKind = 'net'; throw e;
     }
     await new Promise(r => setTimeout(r, 1500));
     try {
       res = await fetch(url, opts);
     } catch (e2) {
-      const e = new Error(netKind === 'net_gemini'
-        ? 'Не удалось соединиться с Google. Из России Gemini работает только при включённом VPN на телефоне.'
-        : 'Не удалось соединиться с OpenRouter — проверьте интернет и отправьте сообщение снова.');
-      e.netKind = netKind; throw e;
+      const e = new Error('Не удалось соединиться с OpenRouter — проверьте интернет и отправьте сообщение снова.');
+      e.netKind = 'net'; throw e;
     }
   }
   return res;
 }
 
-async function aiChatGemini(cfg, sys, hist) {
-  // Очередь моделей: пользовательская → актуальная по умолчанию → модели,
-  // которые сам Google рекомендует в текстах ошибок об устаревании
-  // («...use models/gemini-3.8-flash» — парсим и пробуем автоматически).
-  const tried = {};
-  const queue = [];
-  const want = m => { if (m && !tried[m]) { tried[m] = 1; queue.push(m); } };
-  want(cfg.model);
-  want(AI_PROVIDERS.gemini.defModel);
-  let lastMsg = '';
-  let i = 0;
-  while (i < queue.length && i < 6) {
-    const m = queue[i++];
-    const res = await aiFetchRetry('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(cfg.key), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: sys }] },
-        contents: aiGeminiContents(hist),
-        generationConfig: { temperature: 0.5, maxOutputTokens: 700 },
-      }),
-    }, 'net_gemini');
-    if (res.ok) {
-      const j = await res.json();
-      const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
-      const out = parts.filter(x => !x.thought).map(x => x.text || '').join('').trim();
-      if (out) return out;
-      lastMsg = 'Модель вернула пустой ответ';
-      continue;
-    }
-    let msg = '';
-    try { msg = (await res.json()).error.message || ''; } catch (e) { msg = ''; }
-    // Google называет старую модель в начале текста, а актуальную — в конце
-    // («...use models/gemini-3.8-flash»); берём упоминания с конца
-    const recs = (msg.match(/models\/([a-z0-9.\-]+)/gi) || []).map(s => s.replace(/^models\//i, '')).reverse();
-    for (const r of recs) want(r);
-    if (res.status === 404 && queue.slice(i).length) { lastMsg = msg; continue; }
-    if (res.status === 400 && /API key not valid/i.test(msg)) throw new Error('Ключ отклонён Google (API key not valid). Проверьте ключ: Ещё → ИИ-чат.');
-    if (res.status === 400 && /USER_LOCATION|unsupported|location/i.test(msg)) throw new Error('Google не обслуживает ваш регион — включите VPN на телефоне или перейдите на OpenRouter.');
-    if (res.status === 403) throw new Error('Доступ запрещён (403). Проверьте ключ и включите VPN.');
-    if (res.status === 429) throw new Error('Дневной лимит бесплатных запросов исчерпан — попробуйте позже.');
-    if (res.status === 404) throw new Error('Модель «' + m + '» устарела, авто-подбор не сработал. Откройте «Ещё → ИИ-чат» и укажите актуальную модель (сейчас это ' + AI_PROVIDERS.gemini.defModel + ') или обновите приложение (закройте и заново откройте его дважды).');
-    throw new Error(msg || 'Ошибка Gemini: ' + res.status);
-  }
-  throw new Error('Модели Gemini обновились, авто-подбор не сработал. Откройте «Ещё → ИИ-чат» и укажите актуальную модель (сейчас это ' + AI_PROVIDERS.gemini.defModel + ') или обновите приложение (закройте и заново откройте его дважды).');
-}
-
 async function aiChatOpenRouter(cfg, sys, hist) {
-  let model = cfg.model || AI_PROVIDERS.openrouter.defModel;
   const buildMsgs = () => [{ role: 'system', content: sys }].concat(hist.map(m => {
     const role = m.role === 'ai' ? 'assistant' : 'user';
     if (m.photo && m.withPhoto) {
@@ -13980,41 +13883,51 @@ async function aiChatOpenRouter(cfg, sys, hist) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key },
     body: JSON.stringify({ model: mdl, max_tokens: 700, temperature: 0.5, messages: buildMsgs() }),
-  }, 'net_or');
-  let res = await call(model);
-  if (!res.ok) {
-    let msg0 = '';
-    try { msg0 = (await res.json()).error.message || ''; } catch (e) { msg0 = ''; }
-    // Модель могла устареть — спросим у открытого списка OpenRouter живую бесплатную vision-модель
-    if (res.status === 404 || /No endpoints found|not a valid model/i.test(msg0)) {
-      const live = await aiOrPickFreeModel(model);
-      if (live && live !== model) { model = live; res = await call(model); }
+  });
+  // До 3 попыток: выбранная модель могла устареть (404), упереться в лимит (429)
+  // или вернуть пустоту — каждый раз берём следующую живую бесплатную vision-модель
+  // из открытого списка OpenRouter.
+  const dead = {};
+  let model = cfg.model || OR_DEF_MODEL;
+  let res = null, lastMsg = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await call(model);
+    if (res.ok) {
+      const j = await res.json();
+      const out = ((((j.choices || [])[0] || {}).message || {}).content || '').trim();
+      if (out) return out;
+      lastMsg = 'Модель вернула пустой ответ';
+    } else {
+      let msg = '';
+      try { msg = (await res.json()).error.message || ''; } catch (e) { msg = ''; }
+      lastMsg = msg;
+      const retryable = res.status === 404 || res.status === 429 || /No endpoints found|not a valid model|rate limit/i.test(msg);
+      if (!retryable) break;
     }
+    dead[model] = 1;
+    const next = await aiOrPickFreeModel(Object.keys(dead));
+    if (!next || dead[next]) break;
+    model = next;
   }
-  if (res.ok) {
-    const j = await res.json();
-    const out = ((((j.choices || [])[0] || {}).message || {}).content || '').trim();
-    if (out) return out;
-    throw new Error('Модель вернула пустой ответ — попробуйте другую модель в настройках.');
-  }
-  let msg = '';
-  try { msg = (await res.json()).error.message || ''; } catch (e) { msg = ''; }
-  if (res.status === 401) throw new Error('Ключ OpenRouter отклонён (401) — он недействителен или скопирован не целиком. Откройте «Ещё → ИИ-чат»: вставьте ключ заново и нажмите «Проверить ключ». Ключ должен начинаться с sk-or-.');
-  if (res.status === 402) throw new Error('На аккаунте нет кредитов — выберите модель с пометкой Free.');
-  if (res.status === 404 || /No endpoints found|not a valid model/i.test(msg)) throw new Error('Живых бесплатных vision-моделей на OpenRouter сейчас не нашлось. Откройте openrouter.ai/models (фильтр Free) и укажите модель вручную в настройках.');
-  if (res.status === 429) throw new Error('Лимит бесплатных запросов на сегодня исчерпан — попробуйте позже или другую модель.');
-  throw new Error(msg || 'Ошибка OpenRouter: ' + res.status);
+  const status = res ? res.status : 0;
+  const msg = lastMsg || '';
+  if (status === 401) throw new Error('Ключ OpenRouter отклонён (401) — он недействителен или скопирован не целиком. Откройте «Ещё → ИИ-чат»: вставьте ключ заново и нажмите «Проверить ключ». Ключ должен начинаться с sk-or-.');
+  if (status === 402) throw new Error('Выбрана платная модель, а на аккаунте нет кредитов. Оставьте поле «Модель» пустым — приложение само возьмёт бесплатную.');
+  if (status === 404 || /No endpoints found|not a valid model/i.test(msg)) throw new Error('Живых бесплатных vision-моделей на OpenRouter сейчас не нашлось. Откройте openrouter.ai/models (фильтр Free) и укажите модель вручную в настройках.');
+  if (status === 429) throw new Error('Лимит бесплатных запросов на сегодня исчерпан даже на других моделях — попробуйте позже.');
+  throw new Error(msg || 'Ошибка OpenRouter: ' + status);
 }
 
 /* Открытый список моделей OpenRouter (CORS разрешён) → живая бесплатная vision-модель */
-async function aiOrPickFreeModel(exclude) {
+async function aiOrPickFreeModel(excludeList) {
+  const excl = Array.isArray(excludeList) ? excludeList : [excludeList];
   try {
     const r = await fetch('https://openrouter.ai/api/v1/models', { cache: 'no-store' });
     if (!r.ok) return '';
     const j = await r.json();
     const pref = ['gemini', 'gemma', 'nemotron', 'qwen', 'glm', 'mistral', 'llama'];
     const free = (j.data || []).filter(m => String(m.id || '').endsWith(':free') &&
-      m.id !== exclude && ((m.architecture || {}).input_modalities || []).indexOf('image') > -1);
+      excl.indexOf(m.id) === -1 && ((m.architecture || {}).input_modalities || []).indexOf('image') > -1);
     free.sort((a, b) => {
       const pa = pref.findIndex(p => a.id.indexOf(p) > -1), pb = pref.findIndex(p => b.id.indexOf(p) > -1);
       return (pa < 0 ? 9 : pa) - (pb < 0 ? 9 : pb) || b.id.length - a.id.length;
@@ -14038,20 +13951,20 @@ function aiProbeUrl(url, ms) {
 async function aiNetDiag() {
   toast('Проверяю связь…');
   const results = await Promise.all([
-    aiProbeUrl('https://generativelanguage.googleapis.com/'),
     aiProbeUrl('https://openrouter.ai/api/v1/models'),
+    aiProbeUrl('https://example.com'),
   ]);
-  const names = ['Google Gemini', 'OpenRouter'];
+  const names = ['OpenRouter (ИИ-чат)', 'Общий интернет'];
   const rows = results.map((ok, i) => '<div style="display:flex;gap:8px;align-items:center;padding:5px 0">' +
     '<span style="color:' + (ok === 'да' ? 'var(--green)' : 'var(--terra)') + ';display:inline-flex">' + icon(ok === 'да' ? 'check' : 'close', 'inl') + '</span>' +
     '<span style="font-size:.92rem">' + names[i] + (ok === 'да' ? ' — доступен' : ' — недоступен') + '</span></div>').join('');
   let advice;
   if (results[0] === 'да' && results[1] === 'да') {
-    advice = 'Оба сервиса сейчас доступны. Похоже, обрыв был временным — вернитесь в чат и отправьте сообщение ещё раз.';
+    advice = 'Связь в порядке. Похоже, сбой был временным — вернитесь в чат и отправьте сообщение ещё раз.';
   } else if (results[0] === 'нет' && results[1] === 'да') {
-    advice = 'Google с вашего телефона сейчас недоступен (типично для России без VPN), а OpenRouter работает. Лучший путь — перейти на OpenRouter: кнопка ниже, ключ бесплатный, шаги — в окне настройки.';
+    advice = 'Интернет есть, но OpenRouter с вашего телефона сейчас недоступен. Проверьте статус сервиса на status.openrouter.ai и попробуйте позже.';
   } else if (results[0] === 'да' && results[1] === 'нет') {
-    advice = 'Google доступен, OpenRouter — нет. Включите VPN и отправьте сообщение ещё раз — оно уйдёт в Gemini.';
+    advice = 'OpenRouter отвечает, а общий интернет — нет. Проверьте мобильный интернет или Wi-Fi и повторите проверку.';
   } else {
     advice = 'Не отвечает ни один сервис — проверьте мобильный интернет или Wi-Fi (откройте любой сайт) и повторите проверку.';
   }
@@ -14059,8 +13972,7 @@ async function aiNetDiag() {
     '<div class="sheet-h"><h3>Диагностика связи</h3><button class="iconbtn" onclick="closeModal()">' + icon('close') + '</button></div>' +
     rows +
     '<p style="font-size:.9rem;line-height:1.45">' + advice + '</p>' +
-    '<div class="btn-row">' +
-    (results[0] === 'нет' && results[1] === 'да' ? '<button class="btn" onclick="closeModal();aiOpenSettings(\'openrouter\')">Настроить OpenRouter</button>' : '') +
+    '<div class="btn-row"><button class="btn" onclick="closeModal();aiNetDiag()">Повторить</button>' +
     '<button class="btn ghost" onclick="closeModal()">Понятно</button></div>'
   );
 }
@@ -15275,7 +15187,7 @@ VIEWS.settings = function () {
   const aiSt = aiCfg();
   html += '<h2 class="section-h">ИИ-чат</h2><div class="card">' +
     '<div style="display:flex;gap:10px;align-items:center"><span class="tl-ico">' + icon('chat') + '</span>' +
-    '<div class="grow"><b style="font-size:.95rem">' + (aiConfigured() ? 'ИИ подключён · ' + esc(AI_PROVIDERS[aiSt.provider].name) : 'ИИ ещё не подключён') + '</b>' +
+    '<div class="grow"><b style="font-size:.95rem">' + (aiConfigured() ? 'ИИ подключён · OpenRouter' : 'ИИ ещё не подключён') + '</b>' +
     '<div style="font-size:.86rem;color:var(--muted)">Чат с агрономом-ИИ в карточке растения: вопросы по уходу, оценка состояния по фото. ИИ видит паспорт растения и последние события ухода. Ключ хранится только на этом устройстве и не попадает в экспорт коллекции.</div></div></div>' +
     '<div style="margin-top:12px"><button class="btn block" onclick="aiOpenSettings()">' + (aiConfigured() ? 'Изменить ключ ИИ' : 'Подключить ИИ-ключ') + '</button></div></div>';
 
