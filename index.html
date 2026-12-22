@@ -36,7 +36,7 @@ body{
     radial-gradient(900px 420px at -20% 6%, rgba(46,178,115,.04), transparent 50%),
     var(--bg);
   background-attachment:fixed;
-  color:var(--ink);line-height:1.45;min-height:100vh;
+  color:var(--ink);line-height:1.5;min-height:100vh;
 }
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font:inherit;color:inherit}
@@ -51,23 +51,26 @@ svg.inl{width:14px;height:14px;vertical-align:-2px;display:inline-block}
 
 #app{max-width:720px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative}
 @media(min-width:720px){#app{box-shadow:0 0 90px rgba(0,0,0,.55)}}
-#view{flex:1;min-height:0;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+#view{flex:1;min-height:0}
 #view{animation:viewIn .3s ease both}
 @keyframes viewIn{from{opacity:0}to{opacity:1}}
+.page{padding:0 16px calc(100px + env(safe-area-inset-bottom))}
 
-/* --- Шапка: крупное приветствие на фоне, как в референсе --- */
+/* --- Шапка: цветная зелёная панель --- */
 .topbar{
   position:sticky;top:0;z-index:20;
-  background:rgba(12,19,15,.86);
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  border-bottom:1px solid rgba(255,255,255,.05);
-  color:var(--ink);
-  padding:calc(16px + env(safe-area-inset-top)) 16px 13px;
+  background:linear-gradient(168deg,#379562 0%,#22704a 72%,#1d6242 100%);
+  border-radius:0 0 22px 22px;
+  box-shadow:0 8px 22px rgba(20,80,50,.28);
+  color:#fff;
+  padding:calc(16px + env(safe-area-inset-top)) 20px 14px;
   display:flex;align-items:center;gap:12px;
 }
-@media(min-width:720px){.topbar{border-radius:0 0 24px 24px;border-left:1px solid rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.05)}}
-.topbar h1{font-size:1.6rem;line-height:1.1}
-.topbar .sub{font-size:.8rem;color:var(--muted);margin-top:4px;letter-spacing:.2px}
+.topbar h1{font-size:1.7rem;line-height:1.12;color:#fff}
+.topbar .sub{font-size:.86rem;color:rgba(255,255,255,.8);margin-top:4px;letter-spacing:.2px}
+.topbar .iconbtn{background:rgba(255,255,255,.16);color:#fff}
+.topbar .iconbtn:active{background:rgba(255,255,255,.3)}
+.topbar .avatar{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#f2f9f3}
 .iconbtn{
   width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   color:var(--green);background:var(--surface2);flex:none;transition:background .15s,transform .15s;
@@ -96,7 +99,7 @@ svg.inl{width:14px;height:14px;vertical-align:-2px;display:inline-block}
 }
 .hero-t{position:relative;z-index:1;max-width:78%}
 .hero h2{font-size:1.32rem;line-height:1.2;color:#f4f9f2}
-.hero p{font-size:.85rem;color:rgba(238,244,236,.68);margin:8px 0 15px;line-height:1.45}
+.hero p{font-size:.9rem;color:rgba(238,244,236,.68);margin:8px 0 15px;line-height:1.45}
 .hero-btns .btn{box-shadow:0 10px 24px rgba(0,0,0,.45)}
 .hero-art{position:absolute;inset:0;z-index:0;pointer-events:none}
 .hero-art span{position:absolute;color:var(--green)}
@@ -118,7 +121,7 @@ svg.inl{width:14px;height:14px;vertical-align:-2px;display:inline-block}
 }
 .tab{
   flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
-  font-size:.67rem;color:var(--muted);padding:8px 0 5px;margin:0 2px;
+  font-size:.7rem;color:var(--muted);padding:8px 0 5px;margin:0 2px;
   border-radius:14px;position:relative;transition:color .18s;
 }
 .tab svg{width:22px;height:22px}
@@ -134,29 +137,29 @@ svg.inl{width:14px;height:14px;vertical-align:-2px;display:inline-block}
 .tab .badge[hidden]{display:none!important}
 svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 /* Центральная кнопка-камера, приподнята над панелью */
-.tab.scan{justify-content:center;align-items:flex-end}
+.tab.scan{justify-content:flex-end;align-items:center}
 .fab{
-  width:62px;height:62px;border-radius:50%;
-  background:linear-gradient(145deg,#38cd82 0%,#1e9a58 100%);
-  color:#08130b;
+  width:64px;height:64px;border-radius:50%;
+  background:linear-gradient(150deg,#46d68c 0%,#229d5b 55%,#1a8149 100%);
+  color:#fff;
   display:flex;align-items:center;justify-content:center;
-  margin-top:-26px;margin-bottom:2px;
-  border:6px solid var(--bg);
-  box-shadow:0 12px 28px rgba(30,154,88,.32),inset 0 1px 0 rgba(255,255,255,.3);
+  margin-top:-30px;margin-bottom:4px;
+  border:5px solid var(--bg);
+  box-shadow:0 14px 30px rgba(20,90,55,.45),inset 0 2px 3px rgba(255,255,255,.35),inset 0 -3px 6px rgba(0,0,0,.18);
   transition:transform .15s;
 }
-.tab.scan:active .fab{transform:scale(.94)}
-.fab svg{width:27px;height:27px}
+.tab.scan:active .fab{transform:scale(.93)}
+.fab svg{width:28px;height:28px;stroke-width:2.2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 
 /* --- Карточки и сетка --- */
 .card{
-  background:var(--surface);border-radius:var(--radius);padding:15px;
+  background:var(--surface);border-radius:var(--radius);padding:17px;
   border:1px solid rgba(255,255,255,.06);
   box-shadow:var(--shadow);
 }
 .card>svg{width:22px;height:22px;flex:none;color:var(--green)}
 .stack>*+*{margin-top:12px}
-.section-h{margin:22px 2px 10px;font-size:1.06rem;color:var(--ink)}
+.section-h{margin:24px 2px 11px;font-size:1.14rem;color:var(--ink)}
 .plant-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding-top:14px}
 @media(max-width:380px){.plant-grid{grid-template-columns:repeat(2,1fr)}}
 .pcard{
@@ -171,7 +174,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .pcard .ph img{width:100%;height:100%;object-fit:cover}
 .pcard .body{padding:11px 13px 13px}
 .pcard .name{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pcard .sp{font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.pcard .sp{font-size:.84rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .water-badge{
   position:absolute;top:9px;right:9px;background:rgba(13,22,16,.92);
   border-radius:10px;padding:3px 9px;font-size:.72rem;font-weight:700;
@@ -203,7 +206,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .btn.ghost{background:var(--surface);color:var(--green);border:1px solid var(--line);box-shadow:none}
 .btn.warn{background:linear-gradient(135deg,#e0603a,#c34a28);color:#fff;box-shadow:0 10px 24px rgba(195,74,40,.3)}
 .btn.gray{background:var(--gray-soft);color:var(--ink);box-shadow:none}
-.btn.sm{padding:7px 13px;font-size:.82rem;border-radius:12px;box-shadow:none}
+.btn.sm{padding:7px 13px;font-size:.88rem;border-radius:12px;box-shadow:none}
 .btn.block{width:100%}
 .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .btn-row .btn{flex:1;min-width:130px}
@@ -219,7 +222,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .quickbar::-webkit-scrollbar{display:none}
 .qbtn{
   display:flex;flex-direction:column;align-items:center;gap:7px;
-  padding:13px 6px;font-size:.75rem;font-weight:600;color:var(--ink);
+  padding:13px 6px;font-size:.78rem;font-weight:600;color:var(--ink);
   border-radius:16px;transition:background .15s,transform .15s;
 }
 .qbtn+.qbtn{border-left:1px solid rgba(255,255,255,.05)}
@@ -256,7 +259,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 
 /* --- Формы --- */
 .field{margin-bottom:13px}
-.field label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:5px;font-weight:700;letter-spacing:.2px}
+.field label{display:block;font-size:.84rem;color:var(--muted);margin-bottom:5px;font-weight:700;letter-spacing:.2px}
 .field input,.field select,.field textarea{
   width:100%;background:var(--surface2);border:1px solid var(--line);
   border-radius:14px;padding:11px 13px;font-size:.95rem;outline:none;color:var(--ink);
@@ -272,7 +275,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
   border:1.5px dashed rgba(46,178,115,.35);border-radius:16px;padding:10px;color:var(--ink);
 }
 .photo-pick img{width:64px;height:64px;object-fit:cover;border-radius:11px}
-.photo-pick .hint{font-size:.78rem;color:var(--muted)}
+.photo-pick .hint{font-size:.84rem;color:var(--muted)}
 
 /* --- Поиск --- */
 .search{
@@ -306,7 +309,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .task.soon{border-left:4px solid var(--green-2)}
 .task .grow .t-name{font-weight:700;font-size:.92rem}
 .task .grow .t-sub{font-size:.76rem;color:var(--muted)}
-.group-h{margin:18px 2px 8px;font-size:.78rem;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.8px}
+.group-h{margin:18px 2px 8px;font-size:.84rem;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.8px}
 .done-card{
   display:flex;align-items:center;gap:10px;color:var(--green);
   background:var(--green-soft);border:1px solid rgba(46,178,115,.22);box-shadow:none;
@@ -317,7 +320,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .child-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--surface2);width:100%;text-align:left}
 .child-row+.child-row{margin-top:8px}
 .child-row .name{font-weight:700;font-size:.9rem}
-.child-row .sub{font-size:.75rem;color:var(--muted)}
+.child-row .sub{font-size:.78rem;color:var(--muted)}
 
 /* --- Сканирование --- */
 .scanwrap{position:relative;border-radius:24px;overflow:hidden;background:#060b08;margin-top:14px;min-height:300px;box-shadow:var(--shadow-lg);border:1px solid rgba(255,255,255,.06)}
@@ -338,7 +341,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 }
 @keyframes camPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 .scan-cam svg{width:30px;height:30px}
-.scan-msg{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;font-size:.82rem;text-shadow:0 1px 4px rgba(0,0,0,.6);padding:0 16px}
+.scan-msg{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;font-size:.88rem;text-shadow:0 1px 4px rgba(0,0,0,.6);padding:0 16px}
 .scan-err{margin-top:14px}
 
 /* --- Календарь --- */
@@ -353,7 +356,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
   position:relative;aspect-ratio:1;border-radius:13px;background:var(--surface);
   border:1px solid rgba(255,255,255,.05);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:.8rem;box-shadow:var(--shadow);padding:2px;min-width:0;
+  font-size:.86rem;box-shadow:var(--shadow);padding:2px;min-width:0;
 }
 .cal-day .dots{display:flex;gap:2px;height:7px;align-items:center}
 .cal-day .dot{width:7px;height:7px;border-radius:50%;flex:none}
@@ -366,7 +369,7 @@ svg.arrow{width:20px;height:20px;flex:none;color:var(--muted)}
 .dot.pw{background:transparent;border:1.6px solid #5aa2e0;width:6px;height:6px}
 .dot.pf{background:transparent;border:1.6px solid #3cc37f;width:6px;height:6px}
 .dot.po{background:transparent;border:1.6px solid var(--terra);width:6px;height:6px}
-.cal-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.75rem;color:var(--muted)}
+.cal-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.78rem;color:var(--muted)}
 .cal-legend span{display:inline-flex;align-items:center;gap:5px}
 .cal-legend .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .cal-legend .dot.pw,.cal-legend .dot.pf,.cal-legend .dot.po{width:8px;height:8px}
@@ -421,7 +424,7 @@ body.modal-open{overflow:hidden}
 }
 .qr-box svg{width:min(64vw,260px);height:min(64vw,260px);margin:0 auto;background:#fff;border-radius:14px;padding:10px;box-sizing:content-box}
 .qr-box img{box-shadow:var(--shadow)}
-.qr-code{font-size:.8rem;color:var(--muted);letter-spacing:1.8px;margin-top:8px;font-weight:700}
+.qr-code{font-size:.86rem;color:var(--muted);letter-spacing:1.8px;margin-top:8px;font-weight:700}
 /* чёткие рёбра модулей QR без мыла при масштабировании */
 .qr-box svg,.labels svg,.label svg{shape-rendering:crispEdges}
 
@@ -438,7 +441,7 @@ body.modal-open{overflow:hidden}
 .hist-main .ph svg{width:24px;height:24px;opacity:.55}
 .hist-main .ph img{width:100%;height:100%;object-fit:cover}
 .hist-main .name{display:block;font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hist-main .sub{display:block;font-size:.75rem;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-main .sub{display:block;font-size:.78rem;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* --- Печать наклеек --- */
 #printRoot{display:none}
@@ -446,7 +449,7 @@ body.modal-open{overflow:hidden}
 .lbl-check:last-child{border-bottom:none}
 .lbl-check input{width:20px;height:20px;accent-color:var(--green)}
 .lbl-check .name{font-weight:700;font-size:.92rem}
-.lbl-check .sub{font-size:.75rem;color:var(--muted)}
+.lbl-check .sub{font-size:.78rem;color:var(--muted)}
 
 @media print{
   body{background:#fff}
@@ -501,7 +504,7 @@ body.modal-open{overflow:hidden}
 .pvw-nav.next{right:10px}
 .pvw-cap{
   position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));
-  text-align:center;color:rgba(255,255,255,.85);font-size:.8rem;padding:0 48px;
+  text-align:center;color:rgba(255,255,255,.85);font-size:.86rem;padding:0 48px;
   text-shadow:0 1px 4px rgba(0,0,0,.6);
 }
 
@@ -533,7 +536,6 @@ body.modal-open{overflow:hidden}
   .card,.pcard,.stat,.cal-day,.task,.child-row,.search,.thumbs img,
   .field input,.field select,.field textarea,.cal-nav button,.photo-pick,.qr-box,
   .quickbar,.chip{border-color:rgba(23,36,26,.09)}
-  .topbar{background:rgba(247,250,244,.9);border-bottom:1px solid rgba(23,36,26,.07)}
   .tabbar{background:rgba(247,250,244,.94);border-top:1px solid rgba(23,36,26,.08)}
   .savebar{background:rgba(247,250,244,.94);border-top:1px solid rgba(23,36,26,.08)}
   .fab{border-color:var(--bg)}
@@ -563,6 +565,10 @@ body.modal-open{overflow:hidden}
     </button>
     <button class="tab scan" data-t="scan" onclick="App.go('#/scan')" aria-label="Сканер QR">
       <span class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8.6C4.5 7.7 5.2 7 6.1 7h1.5l1.1-1.7c.3-.5.9-.8 1.5-.8h4.6c.6 0 1.2.3 1.5.8L17.4 7h1.5c.9 0 1.6.7 1.6 1.6v7.8c0 .9-.7 1.6-1.6 1.6H6.1c-.9 0-1.6-.7-1.6-1.6V8.6z"/><circle cx="12" cy="12.3" r="3.1"/></svg></span>
+    </button>
+    <button class="tab" data-t="stats" onclick="App.go('#/stats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16.5v-5M12 16.5V5.5M17 16.5v-8"/></svg>
+      <span>Статистика</span>
     </button>
     <button class="tab" data-t="settings" onclick="App.go('#/settings')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3m0 13v3M2.5 12h3m13 0h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19"/></svg>
@@ -13036,7 +13042,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.7.1';
+const APP_VER = '1.8.0';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13364,15 +13370,15 @@ function render() {
   const view = routeMap[head] || 'home';
   stopScan();
   try { VIEWS[view](arg); } catch (e) {
-    document.getElementById('view').innerHTML = topbar('FloraPass', 'паспорт цветов') +
-      '<div class="empty">' + icon('leaf') + '<h3>Что-то пошло не так</h3><p>' + esc(String(e && e.message || e)) + '</p></div>';
+    setView(topbar('FloraPass', 'паспорт цветов') +
+      '<div class="empty">' + icon('leaf') + '<h3>Что-то пошло не так</h3><p>' + esc(String(e && e.message || e)) + '</p></div>');
   }
   updateTabs(view);
   window.scrollTo(0, 0);
 }
 
 function updateTabs(view) {
-  const map = { home: 'home', plant: 'home', new: 'home', edit: 'home', qr: 'home', labels: 'home', stats: 'settings', today: 'today', scan: 'scan', settings: 'settings', history: 'settings', trash: 'settings' };
+  const map = { home: 'home', plant: 'home', new: 'home', edit: 'home', qr: 'home', labels: 'home', stats: 'stats', today: 'today', calendar: 'today', scan: 'scan', settings: 'settings', history: 'settings', trash: 'settings' };
   const active = map[view] || 'home';
   document.querySelectorAll('.tabbar .tab').forEach(t => t.classList.toggle('active', t.dataset.t === active));
   const overdue = careTasks().filter(t => t.due <= todayISO()).length;
@@ -13567,7 +13573,15 @@ const App = { go, back: goBack, closeModal, render };
 /* ===== FloraPass — экраны: главная, сегодня, карточка растения ===== */
 'use strict';
 
-function setView(html) { document.getElementById('view').innerHTML = html; }
+function setView(html) {
+  const el = document.getElementById('view');
+  if (html.startsWith('<header')) {
+    const i = html.indexOf('</header>') + 9;
+    el.innerHTML = html.slice(0, i) + '<div class="page">' + html.slice(i) + '</div>';
+  } else {
+    el.innerHTML = '<div class="page">' + html + '</div>';
+  }
+}
 
 /* ================= ГЛАВНАЯ ================= */
 VIEWS.home = function () {
@@ -13619,7 +13633,7 @@ VIEWS.home = function () {
     html += '<a class="card" style="display:flex;align-items:center;gap:12px;margin-top:12px;text-decoration:none;color:inherit" href="#/today">' +
       '<span class="tl-ico" style="background:var(--amber-soft);color:var(--amber)">' + icon('clock') + '</span>' +
       '<span class="grow"><b style="font-size:.95rem">Дела по уходу: ' + urgent + '</b>' +
-      '<div style="font-size:.78rem;color:var(--muted)">Полив и подкормка — открыть список</div></span>' + icon('chevR', 'arrow') + '</a>';
+      '<div style="font-size:.84rem;color:var(--muted)">Полив и подкормка — открыть список</div></span>' + icon('chevR', 'arrow') + '</a>';
   }
 
   html += '<div id="plantGrid" class="plant-grid">';
@@ -13780,10 +13794,10 @@ VIEWS.plant = function (id) {
     '</div><div style="padding:14px">' +
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:1.15rem;font-family:Georgia,serif">' + esc(p.name) + '</b>' + chipHtml(p.status) + '</div>' +
     (p.species ? '<div style="color:var(--muted);font-size:.88rem;margin-top:2px">' + esc(p.species) + '</div>' : '') +
-    '<div style="font-size:.78rem;color:var(--muted);margin-top:8px;display:flex;gap:12px;flex-wrap:wrap">' +
+    '<div style="font-size:.84rem;color:var(--muted);margin-top:8px;display:flex;gap:12px;flex-wrap:wrap">' +
     '<span>' + icon('qr', 'inl') + ' ' + esc(p.id) + '</span>' +
     '<span>в коллекции с ' + fmtDateShort(p.purchaseDate || p.createdAt) + '</span></div>' +
-    '<div onclick="App.go(\'#/qr/' + esc(p.id) + '\')" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:.8rem;cursor:pointer;display:flex;align-items:center;gap:6px;' +
+    '<div onclick="App.go(\'#/qr/' + esc(p.id) + '\')" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:.86rem;cursor:pointer;display:flex;align-items:center;gap:6px;' +
     (p.qrPng
       ? 'color:var(--green)">' + icon('check', 'inl') + ' QR-паспорт выпущен ' + fmtDateShort(p.qrIssuedAt || p.createdAt) + ' · PNG хранится в карточке</div>'
       : 'color:var(--terra)">' + icon('qr', 'inl') + ' QR не выпущен — нажмите, чтобы сгенерировать и закрепить</div>') +
@@ -13796,7 +13810,7 @@ VIEWS.plant = function (id) {
       '<span class="tl-ico pay">' + icon(sale && sale.type === 'sale' ? 'money' : 'gift') + '</span><div class="grow">' +
       '<b>' + STATUSES[p.status][0] + (sale ? ' · ' + fmtDateShort(sale.date) : '') + '</b>' +
       (sale && sale.money ? '<div class="tl-money">' + fmtMoney(sale.money) + '</div>' : '') +
-      (sale && sale.comment ? '<div style="font-size:.82rem;color:var(--muted)">' + esc(sale.comment) + '</div>' : '') +
+      (sale && sale.comment ? '<div style="font-size:.88rem;color:var(--muted)">' + esc(sale.comment) + '</div>' : '') +
       '</div></div>';
   }
 
@@ -13805,7 +13819,7 @@ VIEWS.plant = function (id) {
     html += '<div class="card arch-banner" style="margin-top:14px">' +
       '<span class="tl-ico gray">' + icon('archive') + '</span>' +
       '<div class="grow"><b style="font-size:.95rem">Растение в истории</b>' +
-      '<div style="font-size:.8rem;color:var(--muted);margin-top:2px">Новые события не записываются. Лента ухода и фото останутся доступны для просмотра.</div></div>' +
+      '<div style="font-size:.86rem;color:var(--muted);margin-top:2px">Новые события не записываются. Лента ухода и фото останутся доступны для просмотра.</div></div>' +
       '<button class="btn sm" onclick="restorePlant(\'' + esc(p.id) + '\')">' + icon('undo') + ' Вернуть</button></div>';
   } else {
     html += '<div class="quickbar">' +
@@ -13855,11 +13869,11 @@ VIEWS.plant = function (id) {
       '<button class="btn ghost sm" onclick="varMeasureDialog(\'' + esc(p.id) + '\')">' + icon('plus') + ' замер</button></h2>' +
       '<div class="card">' + varSparkline(vlog) +
       (vlog.length >= 2
-        ? '<div style="font-size:.8rem;color:var(--muted);margin-top:8px">Первый замер ' + fmtDateShort(vlog[0].d) +
+        ? '<div style="font-size:.86rem;color:var(--muted);margin-top:8px">Первый замер ' + fmtDateShort(vlog[0].d) +
           ' · последний ' + fmtDateShort(vlog[vlog.length - 1].d) + ' · изменение ' +
           (Number(vlog[vlog.length - 1].v) - Number(vlog[0].v) >= 0 ? '+' : '−') +
           Math.abs(Number(vlog[vlog.length - 1].v) - Number(vlog[0].v)) + '%</div>'
-        : '<div style="font-size:.8rem;color:var(--muted);margin-top:8px">Добавьте второй замер — здесь появится график динамики.</div>') +
+        : '<div style="font-size:.86rem;color:var(--muted);margin-top:8px">Добавьте второй замер — здесь появится график динамики.</div>') +
       '</div>';
   }
 
@@ -13869,7 +13883,7 @@ VIEWS.plant = function (id) {
     if (kids.length) {
       const qc = { variegated: 0, albino: 0, normal: 0 };
       kids.forEach(k => { if (k.quality && qc[k.quality] != null) qc[k.quality]++; });
-      html += '<div style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Всего деток: ' + kids.length +
+      html += '<div style="font-size:.86rem;color:var(--muted);margin-bottom:10px">Всего деток: ' + kids.length +
         ' · <b style="color:#6b5ca5;font-weight:600">варийгатных ' + qc.variegated + '</b> · <b style="color:#9b2c2c;font-weight:600">альбиносов ' + qc.albino + '</b> · обычных ' + qc.normal + '</div>';
       html += kids.map(k =>
         '<button class="child-row" onclick="App.go(\'#/p/' + esc(k.id) + '\')">' +
@@ -13880,7 +13894,7 @@ VIEWS.plant = function (id) {
         (k.status === 'sold' && k.price ? '<span class="tl-money">' + fmtMoney(k.price) + '</span>' : '') +
         '</button>').join('');
     } else {
-      html += '<p style="font-size:.85rem;color:var(--muted)">Черенки и детки этого растения появятся здесь — с привязкой к маточнику.</p>';
+      html += '<p style="font-size:.9rem;color:var(--muted)">Черенки и детки этого растения появятся здесь — с привязкой к маточнику.</p>';
     }
     html += '<div style="margin-top:12px"><button class="btn ghost block" onclick="childDialog(\'' + esc(p.id) + '\')">' + icon('cut') + ' Отделить черенок</button></div></div>';
   }
@@ -13905,7 +13919,7 @@ VIEWS.plant = function (id) {
         '<div class="grow"><div class="tl-date">' + fmtDate(e.date) + '</div>' +
         '<div class="tl-title">' + et[0] + '</div>' +
         (e.comment ? '<div class="tl-comment">' + esc(e.comment) + '</div>' : '') +
-        (e.volume != null && e.volume !== '' ? '<div class="tl-title" style="font-size:.82rem;color:var(--muted)">' + (e.type === 'watering' ? 'Объём воды: ' : 'Объём горшка: ') + Number(e.volume).toLocaleString('ru-RU') + ' мл</div>' : '') +
+        (e.volume != null && e.volume !== '' ? '<div class="tl-title" style="font-size:.88rem;color:var(--muted)">' + (e.type === 'watering' ? 'Объём воды: ' : 'Объём горшка: ') + Number(e.volume).toLocaleString('ru-RU') + ' мл</div>' : '') +
         (e.money != null && e.money !== '' ? '<div class="tl-money">' + fmtMoney(e.money) + '</div>' : '') +
         (e.photo ? '<img class="tl-photo" src="' + e.photo + '" alt="" loading="lazy" onclick="photoViewerEvent(\'' + esc(e.id) + '\')" style="cursor:pointer">' : '') +
         '</div></div>';
@@ -14020,7 +14034,7 @@ function pvwClose() {
 /* ================= ГРАФИК ВАРИЙГАТНОСТИ ================= */
 function varSparkline(log) {
   const W = 300, H = 96, PAD = 12;
-  if (!log.length) return '<p style="font-size:.85rem;color:var(--muted)">Замеров пока нет — обновите процент в форме или добавьте замер.</p>';
+  if (!log.length) return '<p style="font-size:.9rem;color:var(--muted)">Замеров пока нет — обновите процент в форме или добавьте замер.</p>';
   const n = log.length;
   const x = i => (n === 1 ? W / 2 : PAD + (W - 2 * PAD) * i / (n - 1));
   const y = v => H - PAD - (H - 2 * PAD) * Math.max(0, Math.min(100, Number(v))) / 100;
@@ -14273,7 +14287,7 @@ VIEWS.trash = function () {
         '</div>';
     }).join('') + '</div>';
     html += '<div class="card" style="margin-top:12px;display:flex;gap:10px">' + icon('info') +
-      '<p style="font-size:.82rem;color:var(--muted)">Растения из корзины скрыты из коллекции, «Сегодня» и статистики, но остаются в экспортируемом бэкапе. Через 30 дней удаляются окончательно вместе с историей и фото. Нажмите на карточку, чтобы вернуть растение.</p></div>';
+      '<p style="font-size:.88rem;color:var(--muted)">Растения из корзины скрыты из коллекции, «Сегодня» и статистики, но остаются в экспортируемом бэкапе. Через 30 дней удаляются окончательно вместе с историей и фото. Нажмите на карточку, чтобы вернуть растение.</p></div>';
   }
   setView(html);
 };
@@ -14400,7 +14414,7 @@ function varMeasureDialog(pid) {
   if (!p) return;
   const sheet = openModal(
     '<div class="sheet-h"><h3>Замер варийгатности</h3><button class="iconbtn" onclick="closeModal()">' + icon('close') + '</button></div>' +
-    '<p style="font-size:.85rem;color:var(--muted);margin-bottom:12px">Оцените долю светлой ткани листа в процентах — замер попадёт в график динамики. Замер на ту же дату перезаписывается.</p>' +
+    '<p style="font-size:.9rem;color:var(--muted);margin-bottom:12px">Оцените долю светлой ткани листа в процентах — замер попадёт в график динамики. Замер на ту же дату перезаписывается.</p>' +
     '<div class="field"><label>Варийгатность сейчас, %</label><input id="vmVal" type="number" inputmode="numeric" min="0" max="100" value="' + esc(p.variegation != null && p.variegation !== '' ? p.variegation : '') + '" placeholder="0"></div>' +
     '<button class="btn block" id="vmSave">' + icon('check') + ' Записать замер</button>'
   );
@@ -14424,7 +14438,7 @@ function childDialog(pid) {
   if (!parent) return;
   const sheet = openModal(
     '<div class="sheet-h"><h3>Отделить черенок</h3><button class="iconbtn" onclick="closeModal()">' + icon('close') + '</button></div>' +
-    '<p style="font-size:.85rem;color:var(--muted);margin-bottom:12px">Создаст новое растение, привязанное к маточнику «' + esc(parent.name) + '». Настройки полива и сорт подставятся автоматически.</p>' +
+    '<p style="font-size:.9rem;color:var(--muted);margin-bottom:12px">Создаст новое растение, привязанное к маточнику «' + esc(parent.name) + '». Настройки полива и сорт подставятся автоматически.</p>' +
     '<div class="field"><label>Имя черенка</label><input id="chName" value="Детка — ' + esc(parent.name) + '"></div>' +
     '<div class="field"><label>Качество</label><select id="chQuality">' +
     Object.keys(QUALITY).map(k => '<option value="' + k + '"' + (k === 'normal' ? ' selected' : '') + '>' + QUALITY[k][0] + '</option>').join('') +
@@ -14475,7 +14489,7 @@ VIEWS.scan = function () {
     '<button class="btn ghost" type="button" onclick="document.getElementById(\'scanFile\').click()">' + icon('image') + ' Из галереи</button></div>' +
     '<input type="file" id="scanFile" accept="image/*" hidden>' +
     '<div class="card" style="margin-top:14px;display:flex;gap:10px">' + icon('info') +
-    '<p style="font-size:.82rem;color:var(--muted)">Код с наклейки открывает карточку растения. Работает офлайн: сканер ищет код в сохранённой базе.</p></div>');
+    '<p style="font-size:.88rem;color:var(--muted)">Код с наклейки открывает карточку растения. Работает офлайн: сканер ищет код в сохранённой базе.</p></div>');
   document.getElementById('scanFile').addEventListener('change', onScanFile);
   startScan();
 };
@@ -14614,7 +14628,7 @@ VIEWS.labels = function () {
     '<div class="btn-row"><button class="btn block" onclick="printLabels()">' + icon('download') + ' Печать · <span id="lblCount">0</span></button>' +
     '<button class="btn ghost block" onclick="downloadLabelsPng()">' + icon('image') + ' Скачать PNG</button></div></div>' +
     '<div class="card" style="margin-top:12px;display:flex;gap:10px">' + icon('info') +
-    '<p style="font-size:.82rem;color:var(--muted)">В диалоге печати выберите формат A4 и поля «Нет». Наклейте код на горшок: камера телефона откроет карточку растения, встроенный сканер работает даже офлайн. Пунктирная рамка — линия вырезания.</p></div>';
+    '<p style="font-size:.88rem;color:var(--muted)">В диалоге печати выберите формат A4 и поля «Нет». Наклейте код на горшок: камера телефона откроет карточку растения, встроенный сканер работает даже офлайн. Пунктирная рамка — линия вырезания.</p></div>';
   setView(html);
   lblCountUpdate();
 };
@@ -14682,12 +14696,12 @@ VIEWS.qr = function (id) {
       ? '<div class="qr-box" style="margin-top:14px"><img src="' + p.qrPng + '" style="width:100%;max-width:420px;border-radius:8px" alt="QR-паспорт">' +
         '<div style="font-weight:700;margin-top:12px;font-size:1.05rem">' + esc(p.name) + '</div>' +
         '<div class="qr-code">' + esc(p.id) + '</div>' +
-        '<div style="font-size:.78rem;color:var(--muted);margin-top:8px">Выпущен ' + fmtDateShort(p.qrIssuedAt || p.createdAt) + ' · закреплён за растением</div></div>' +
+        '<div style="font-size:.84rem;color:var(--muted);margin-top:8px">Выпущен ' + fmtDateShort(p.qrIssuedAt || p.createdAt) + ' · закреплён за растением</div></div>' +
         '<div class="btn-row"><button class="btn" id="pngBtn1">' + icon('image') + ' Скачать PNG</button>' +
         '<button class="btn" id="pngBtn5">' + icon('image') + ' PNG · 5 копий</button></div>' +
         '<div class="btn-row"><button class="btn ghost" id="shareBtn">' + icon('share') + ' Поделиться</button></div>' +
         '<div class="card" style="margin-top:14px;display:flex;gap:10px">' + icon('info') +
-        '<p style="font-size:.82rem;color:var(--muted)">Код закреплён и хранится в карточке: если наклейка потеряется — скачайте PNG отсюда и наклейте заново. Перегенерация закрыта, чтобы код на горшке всегда совпадал с приложением.</p></div>'
+        '<p style="font-size:.88rem;color:var(--muted)">Код закреплён и хранится в карточке: если наклейка потеряется — скачайте PNG отсюда и наклейте заново. Перегенерация закрыта, чтобы код на горшке всегда совпадал с приложением.</p></div>'
       : '<div class="qr-box" style="margin-top:14px">' + qrSvg(urlFor(p.id)) +
         '<div style="font-weight:700;margin-top:14px;font-size:1.05rem">' + esc(p.name) + '</div>' +
         '<div class="qr-code">' + esc(p.id) + '</div></div>' +
@@ -14695,7 +14709,7 @@ VIEWS.qr = function (id) {
         '<button class="btn" id="pngBtn5">' + icon('image') + ' Сгенерировать · 5 кодов</button></div>' +
         '<div class="btn-row"><button class="btn ghost" id="shareBtn">' + icon('share') + ' Поделиться</button></div>' +
         '<div class="card" style="margin-top:14px;display:flex;gap:10px">' + icon('info') +
-        '<p style="font-size:.82rem;color:var(--muted)">При первом скачивании код закрепится за растением навсегда: PNG сохранится в карточке, а генерация закроется. Наклейте код на горшок или бирку — камера телефона откроет карточку, встроенный сканер найдёт растение даже без интернета.</p></div>'));
+        '<p style="font-size:.88rem;color:var(--muted)">При первом скачивании код закрепится за растением навсегда: PNG сохранится в карточке, а генерация закроется. Наклейте код на горшок или бирку — камера телефона откроет карточку, встроенный сканер найдёт растение даже без интернета.</p></div>'));
   document.getElementById('shareBtn').addEventListener('click', async () => {
     const url = urlFor(p.id);
     try {
@@ -14742,7 +14756,7 @@ VIEWS.history = function () {
         '</div>';
     }).join('') + '</div>';
     html += '<div class="card" style="margin-top:12px;display:flex;gap:10px">' + icon('info') +
-      '<p style="font-size:.82rem;color:var(--muted)">«Вернуть» отменяет продажу или подарок: запись о деньгах удаляется из статистики, растение снова в коллекции и принимает события ухода.</p></div>';
+      '<p style="font-size:.88rem;color:var(--muted)">«Вернуть» отменяет продажу или подарок: запись о деньгах удаляется из статистики, растение снова в коллекции и принимает события ухода.</p></div>';
   }
   setView(html);
 };
@@ -14756,13 +14770,12 @@ VIEWS.settings = function () {
     '<button class="btn ghost block" onclick="App.go(\'#/today\')">' + icon('calendar') + ' Дела по уходу</button>' +
     '<button class="btn ghost block" onclick="App.go(\'#/calendar\')">' + icon('calendar') + ' Календарь ухода</button>' +
     '<button class="btn ghost block" onclick="App.go(\'#/labels\')">' + icon('qr') + ' Наклейки с QR</button>' +
-    '<button class="btn ghost block" onclick="App.go(\'#/history\')">' + icon('archive') + ' История коллекции</button>' +
-    '<button class="btn ghost block" onclick="App.go(\'#/stats\')">' + icon('chart') + ' Статистика и деньги</button></div>';
+    '<button class="btn ghost block" onclick="App.go(\'#/history\')">' + icon('archive') + ' История коллекции</button></div>';
 
   html += '<h2 class="section-h">Напоминания</h2><div class="card">' +
     '<div style="display:flex;gap:10px;align-items:center"><span class="tl-ico">' + icon('clock') + '</span>' +
     '<div class="grow"><b style="font-size:.95rem">' + (notifOk ? 'Уведомления включены' : 'Уведомления выключены') + '</b>' +
-    '<div style="font-size:.8rem;color:var(--muted)">О просроченном поливе и подкормке. Список дел всегда на экране «Сегодня».</div></div></div>' +
+    '<div style="font-size:.86rem;color:var(--muted)">О просроченном поливе и подкормке. Список дел всегда на экране «Сегодня».</div></div></div>' +
     (notifOk ? '' : '<div style="margin-top:12px"><button class="btn block" onclick="enableNotifications()">Включить уведомления</button></div>') +
     '</div>';
 
@@ -14774,15 +14787,15 @@ VIEWS.settings = function () {
     '<button class="btn ghost block" onclick="exportSalesCsv()">' + icon('download') + ' Продажи в CSV (Excel)</button>' +
     '<button class="btn ghost block" onclick="document.getElementById(\'impFile\').click()" type="button">' + icon('upload') + ' Импорт базы из файла</button>' +
     '<input type="file" id="impFile" accept=".json,application/json" hidden>' +
-    '<p style="font-size:.8rem;color:var(--muted)">Всё хранится в памяти телефона: ' + liveN + ' ' + plural(liveN, 'растение', 'растения', 'растений') + ', ' +
+    '<p style="font-size:.86rem;color:var(--muted)">Всё хранится в памяти телефона: ' + liveN + ' ' + plural(liveN, 'растение', 'растения', 'растений') + ', ' +
     evN + ' ' + plural(evN, 'запись', 'записи', 'записей') + '. Экспорт — страховка и способ перенести коллекцию на другой телефон. Импорт умеет заменять базу целиком или объединять её с файлом без потери текущих данных.</p>' +
     '<button class="btn ghost block" onclick="App.go(\'#/trash\')">' + icon('trash') + ' Корзина' + (trashN ? ' (' + trashN + ')' : '') + '</button>' +
     '<button class="btn warn block" onclick="wipeAll()" type="button">' + icon('trash') + ' Очистить всё</button></div>';
 
   html += '<h2 class="section-h">О приложении</h2><div class="card">' +
     '<p style="font-size:.9rem"><b>FloraPass</b> · версия ' + APP_VER + '</p>' +
-    '<p style="font-size:.8rem;color:var(--muted);margin-top:8px">Адрес приложения: <b>' + esc(location.origin + location.pathname) + '</b><br>QR-коды наклеек ведут на этот адрес — не переезжайте с него без перепечатки наклеек.</p>' +
-    '<p style="font-size:.8rem;color:var(--muted);margin-top:8px">Сканировать можно штатной камерой телефона или через «Сканер» в приложении — встроенный сканер работает офлайн.</p></div>';
+    '<p style="font-size:.86rem;color:var(--muted);margin-top:8px">Адрес приложения: <b>' + esc(location.origin + location.pathname) + '</b><br>QR-коды наклеек ведут на этот адрес — не переезжайте с него без перепечатки наклеек.</p>' +
+    '<p style="font-size:.86rem;color:var(--muted);margin-top:8px">Сканировать можно штатной камерой телефона или через «Сканер» в приложении — встроенный сканер работает офлайн.</p></div>';
 
   setView(html);
   document.getElementById('impFile').addEventListener('change', importBackup);
@@ -15010,7 +15023,7 @@ VIEWS.stats = function () {
   const kids = live.filter(p => p.parentId).length;
   const soldN = live.filter(p => p.status === 'sold').length;
 
-  let html = topbar('Статистика', 'коллекция в цифрах', true);
+  let html = topbar('Статистика', 'коллекция в цифрах', false);
   html += '<div class="stats-row">' +
     '<div class="stat"><b>' + active + '</b><span>в коллекции</span></div>' +
     '<div class="stat"><b>' + blooming + '</b><span>цветёт сейчас</span></div>' +
@@ -15057,7 +15070,7 @@ VIEWS.stats = function () {
 
   html += '<h2 class="section-h">Продажи</h2><div class="card">';
   if (!sales.length) {
-    html += '<p style="font-size:.85rem;color:var(--muted)">Продаж пока нет. Отметьте «Продать / подарить» на карточке растения — сумма попадёт сюда.</p>';
+    html += '<p style="font-size:.9rem;color:var(--muted)">Продаж пока нет. Отметьте «Продать / подарить» на карточке растения — сумма попадёт сюда.</p>';
   } else {
     html += sales.map(e => {
       const p = plantById(e.plantId);
