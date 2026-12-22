@@ -13077,7 +13077,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.11.0';
+const APP_VER = '1.11.1';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13639,6 +13639,35 @@ function aiCfg() {
 function aiSaveCfg(cfg) { localStorage.setItem(AI_STORE_KEY, JSON.stringify(cfg)); }
 function aiConfigured() { const c = aiCfg(); return !!(c.provider && AI_PROVIDERS[c.provider] && c.key); }
 
+/* Живая проверка ключа прямо в диалоге настроек (CORS у обоих API открыт) */
+function aiCheckKey(provider, key, out) {
+  if (!out) return;
+  if (key.length < 12) { out.style.color = 'var(--terra)'; out.textContent = 'Слишком короткий — сначала вставьте ключ.'; return; }
+  out.style.color = 'var(--muted)';
+  out.textContent = 'Проверяю…';
+  const fail = m => { out.style.color = 'var(--terra)'; out.textContent = m; };
+  const ok = m => { out.style.color = 'var(--green)'; out.textContent = m; };
+  if (provider === 'openrouter') {
+    fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' })
+      .then(async r => {
+        if (r.status === 401) return fail('Отклонён (401): ключ недействителен. Скопируйте его заново ЦЕЛИКОМ со страницы Keys — до самого конца, вместе с «sk-or-v1-…».');
+        if (!r.ok) return fail('OpenRouter ответил ' + r.status + ' — попробуйте позже.');
+        const d = ((await r.json()).data) || {};
+        ok('Ключ работает.' + (d.label ? ' Название: «' + d.label + '».' : '') + (d.is_free_tier ? ' Бесплатный тариф.' : '') + (d.limit != null ? ' Израсходовано $' + (d.usage || 0) + ' из $' + d.limit + '.' : ''));
+      })
+      .catch(() => fail('Сеть недоступна — проверьте интернет.'));
+  } else {
+    fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key), { cache: 'no-store' })
+      .then(async r => {
+        if (r.status === 400 || r.status === 403) return fail('Отклонён: ключ недействителен. Скопируйте его заново из Google AI Studio (aistudio.google.com/apikey).');
+        if (!r.ok) return fail('Google ответил ' + r.status + ' — возможно, нужен VPN.');
+        const j = await r.json();
+        ok('Ключ работает — доступно моделей: ' + ((j.models || []).length) + '.');
+      })
+      .catch(() => fail('Сеть недоступна — из России для Gemini нужен VPN.'));
+  }
+}
+
 /* ---------- Диалог подключения ключа (из «Ещё») ---------- */
 function aiOpenSettings(pre) {
   const cfg = aiCfg();
@@ -13647,7 +13676,8 @@ function aiOpenSettings(pre) {
     '<div class="field" style="margin-top:4px"><label>Провайдер</label><select id="aiProv">' +
       Object.keys(AI_PROVIDERS).map(k => '<option value="' + k + '"' + (cfg.provider === k ? ' selected' : '') + '>' + AI_PROVIDERS[k].name + '</option>').join('') +
     '</select></div>' +
-    '<div class="field"><label>Ключ API *</label><input id="aiKey" type="password" value="' + esc(cfg.key || '') + '" placeholder="вставьте ключ"></div>' +
+    '<div class="field"><label>Ключ API *</label><input id="aiKey" type="password" value="' + esc(cfg.key || '') + '" placeholder="вставьте ключ">' +
+    '<div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="aiCheck">' + icon('check') + ' Проверить ключ</button><span id="aiKeyCheck" style="font-size:.85rem;color:var(--muted)"></span></div></div>' +
     '<div class="field"><label>Модель (можно оставить пустой)</label><input id="aiModel" value="' + esc(cfg.model || '') + '" placeholder="по умолчанию — самая свежая"></div>' +
     '<p id="aiProvHint" style="font-size:.86rem;color:var(--muted)"></p>' +
     '<p style="font-size:.86rem;color:var(--muted)">Ключ и переписка хранятся только в памяти этого устройства. Фото уходит на сервер ИИ только в момент отправки сообщения.</p>' +
@@ -13660,11 +13690,21 @@ function aiOpenSettings(pre) {
   if (pre && AI_PROVIDERS[pre]) prov.value = pre;
   const updHint = () => { hint.textContent = AI_PROVIDERS[prov.value].hint; };
   prov.addEventListener('change', updHint); updHint();
+  sheet.querySelector('#aiCheck').addEventListener('click', () =>
+    aiCheckKey(prov.value, sheet.querySelector('#aiKey').value.trim(), sheet.querySelector('#aiKeyCheck')));
   sheet.querySelector('#aiSave').addEventListener('click', () => {
     const key = sheet.querySelector('#aiKey').value.trim();
     if (key.length < 12) { toast('Ключ слишком короткий — проверьте ввод'); return; }
-    aiSaveCfg({ provider: prov.value, key, model: sheet.querySelector('#aiModel').value.trim() });
-    closeModal(); toast('ИИ подключён'); render();
+    const doSave = () => {
+      aiSaveCfg({ provider: prov.value, key, model: sheet.querySelector('#aiModel').value.trim() });
+      closeModal(); toast('ИИ подключён'); render();
+    };
+    const pref = prov.value === 'openrouter' ? 'sk-or' : 'AIza';
+    if (key.indexOf(pref) !== 0) {
+      confirmDlg('Ключ выглядит подозрительно', 'Ключи ' + AI_PROVIDERS[prov.value].name + ' начинаются с «' + pref + '». Похоже, вставлен другой ключ или не целиком. Проверьте ввод — или сохранить всё равно?', 'Сохранить', doSave);
+      return;
+    }
+    doSave();
   });
   const del = sheet.querySelector('#aiDel');
   if (del) del.addEventListener('click', () => {
@@ -13959,7 +13999,7 @@ async function aiChatOpenRouter(cfg, sys, hist) {
   }
   let msg = '';
   try { msg = (await res.json()).error.message || ''; } catch (e) { msg = ''; }
-  if (res.status === 401) throw new Error('Ключ OpenRouter отклонён (401). Проверьте ключ: Ещё → ИИ-чат.');
+  if (res.status === 401) throw new Error('Ключ OpenRouter отклонён (401) — он недействителен или скопирован не целиком. Откройте «Ещё → ИИ-чат»: вставьте ключ заново и нажмите «Проверить ключ». Ключ должен начинаться с sk-or-.');
   if (res.status === 402) throw new Error('На аккаунте нет кредитов — выберите модель с пометкой Free.');
   if (res.status === 404 || /No endpoints found|not a valid model/i.test(msg)) throw new Error('Живых бесплатных vision-моделей на OpenRouter сейчас не нашлось. Откройте openrouter.ai/models (фильтр Free) и укажите модель вручную в настройках.');
   if (res.status === 429) throw new Error('Лимит бесплатных запросов на сегодня исчерпан — попробуйте позже или другую модель.');
