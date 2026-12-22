@@ -13077,7 +13077,7 @@ const dbClear = store => dbReq(store, 'readwrite', s => s.clear());
 /* ===== FloraPass — ядро: состояние, даты, иконки, роутер, утилиты ===== */
 'use strict';
 
-const APP_VER = '1.10.2';
+const APP_VER = '1.11.0';
 
 /* ---------- Справочники ---------- */
 const STATUSES = {
@@ -13161,6 +13161,7 @@ const ICONS = {
   sparkle:  '<path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7-4.7-1.8 4.7-1.8L12 3.5z"/><path d="M18.6 15.4l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>',
   chat:     '<path d="M20 4H4a1 1 0 0 0-1 1v15l4.5-4H20a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/><path d="M8 9h8M8 12.5h5"/>',
   send:     '<path d="M21 3 3 10.5l6.5 2.2L11.5 19 21 3z"/><path d="M9.5 12.7 21 3"/>',
+  sync:     '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>',
 };
 
 function icon(name, cls) {
@@ -13627,8 +13628,8 @@ const AI_PROVIDERS = {
   },
   openrouter: {
     name: 'OpenRouter',
-    defModel: 'google/gemini-2.0-flash-exp:free',
-    hint: 'Один ключ на сотни моделей, есть бесплатные (пометка Free на openrouter.ai/models). Работает без VPN.',
+    defModel: 'google/gemma-4-31b-it:free',
+    hint: 'Работает из России без VPN. Шаги: 1) зайдите на openrouter.ai и создайте бесплатный аккаунт; 2) аватар вверху справа → Keys → Create Key; 3) скопируйте ключ (начинается с sk-or-) и вставьте сюда. Поле «Модель» оставьте пустым — приложение само выберет живую бесплатную, которая умеет смотреть фото.',
   },
 };
 
@@ -13736,6 +13737,10 @@ function aiBubble(pid, m) {
     return '<div class="bub u">' + (m.photo ? '<img src="' + m.photo + '" alt="">' : '') + esc(m.text) + '</div>';
   }
   let inner = esc(m.text);
+  if (m.err && (m.errKind || '').indexOf('net') === 0) {
+    // сетевой сбой — диагностика прямо из пузыря
+    inner += '<div class="bub-actions"><button onclick="aiNetDiag()">' + icon('clock') + ' Проверить связь</button></div>';
+  }
   if (m.err && m.errKind === 'net_gemini') {
     // Gemini недоступен по сети (частый случай в РФ без VPN) — предлагаем переход в один тап
     inner += '<div class="bub-actions"><button onclick="aiOpenSettings(\'openrouter\')">' + icon('chat') + ' Перейти на OpenRouter — работает без VPN</button></div>';
@@ -13921,8 +13926,8 @@ async function aiChatGemini(cfg, sys, hist) {
 }
 
 async function aiChatOpenRouter(cfg, sys, hist) {
-  const model = cfg.model || AI_PROVIDERS.openrouter.defModel;
-  const messages = [{ role: 'system', content: sys }].concat(hist.map(m => {
+  let model = cfg.model || AI_PROVIDERS.openrouter.defModel;
+  const buildMsgs = () => [{ role: 'system', content: sys }].concat(hist.map(m => {
     const role = m.role === 'ai' ? 'assistant' : 'user';
     if (m.photo && m.withPhoto) {
       return { role, content: [{ type: 'text', text: m.text || '' }, { type: 'image_url', image_url: { url: m.photo } }] };
@@ -13931,11 +13936,21 @@ async function aiChatOpenRouter(cfg, sys, hist) {
     if (m.photo && !m.withPhoto) t = '[ранее было приложено фото]' + (t ? '\n' + t : '');
     return { role, content: t || '…' };
   }));
-  const res = await aiFetchRetry('https://openrouter.ai/api/v1/chat/completions', {
+  const call = mdl => aiFetchRetry('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key },
-    body: JSON.stringify({ model, max_tokens: 700, temperature: 0.5, messages }),
+    body: JSON.stringify({ model: mdl, max_tokens: 700, temperature: 0.5, messages: buildMsgs() }),
   }, 'net_or');
+  let res = await call(model);
+  if (!res.ok) {
+    let msg0 = '';
+    try { msg0 = (await res.json()).error.message || ''; } catch (e) { msg0 = ''; }
+    // Модель могла устареть — спросим у открытого списка OpenRouter живую бесплатную vision-модель
+    if (res.status === 404 || /No endpoints found|not a valid model/i.test(msg0)) {
+      const live = await aiOrPickFreeModel(model);
+      if (live && live !== model) { model = live; res = await call(model); }
+    }
+  }
   if (res.ok) {
     const j = await res.json();
     const out = ((((j.choices || [])[0] || {}).message || {}).content || '').trim();
@@ -13946,9 +13961,68 @@ async function aiChatOpenRouter(cfg, sys, hist) {
   try { msg = (await res.json()).error.message || ''; } catch (e) { msg = ''; }
   if (res.status === 401) throw new Error('Ключ OpenRouter отклонён (401). Проверьте ключ: Ещё → ИИ-чат.');
   if (res.status === 402) throw new Error('На аккаунте нет кредитов — выберите модель с пометкой Free.');
-  if (res.status === 404 || /No endpoints found|not a valid model/i.test(msg)) throw new Error('Модель «' + model + '» недоступна. Откройте openrouter.ai/models (фильтр Free, категория Vision) и укажите другую в настройках.');
+  if (res.status === 404 || /No endpoints found|not a valid model/i.test(msg)) throw new Error('Живых бесплатных vision-моделей на OpenRouter сейчас не нашлось. Откройте openrouter.ai/models (фильтр Free) и укажите модель вручную в настройках.');
   if (res.status === 429) throw new Error('Лимит бесплатных запросов на сегодня исчерпан — попробуйте позже или другую модель.');
   throw new Error(msg || 'Ошибка OpenRouter: ' + res.status);
+}
+
+/* Открытый список моделей OpenRouter (CORS разрешён) → живая бесплатная vision-модель */
+async function aiOrPickFreeModel(exclude) {
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/models', { cache: 'no-store' });
+    if (!r.ok) return '';
+    const j = await r.json();
+    const pref = ['gemini', 'gemma', 'nemotron', 'qwen', 'glm', 'mistral', 'llama'];
+    const free = (j.data || []).filter(m => String(m.id || '').endsWith(':free') &&
+      m.id !== exclude && ((m.architecture || {}).input_modalities || []).indexOf('image') > -1);
+    free.sort((a, b) => {
+      const pa = pref.findIndex(p => a.id.indexOf(p) > -1), pb = pref.findIndex(p => b.id.indexOf(p) > -1);
+      return (pa < 0 ? 9 : pa) - (pb < 0 ? 9 : pb) || b.id.length - a.id.length;
+    });
+    return free.length ? free[0].id : '';
+  } catch (e) { return ''; }
+}
+
+/* ---------- Диагностика связи ---------- */
+function aiProbeUrl(url, ms) {
+  return new Promise(resolve => {
+    let done = false;
+    const ctl = new AbortController();
+    const t = setTimeout(() => { try { ctl.abort(); } catch (e) {} fin('нет'); }, ms || 6000);
+    const fin = v => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+    fetch(url, { signal: ctl.signal, mode: 'no-cors', cache: 'no-store' })
+      .then(() => fin('да'))
+      .catch(() => fin('нет'));
+  });
+}
+async function aiNetDiag() {
+  toast('Проверяю связь…');
+  const results = await Promise.all([
+    aiProbeUrl('https://generativelanguage.googleapis.com/'),
+    aiProbeUrl('https://openrouter.ai/api/v1/models'),
+  ]);
+  const names = ['Google Gemini', 'OpenRouter'];
+  const rows = results.map((ok, i) => '<div style="display:flex;gap:8px;align-items:center;padding:5px 0">' +
+    '<span style="color:' + (ok === 'да' ? 'var(--green)' : 'var(--terra)') + ';display:inline-flex">' + icon(ok === 'да' ? 'check' : 'close', 'inl') + '</span>' +
+    '<span style="font-size:.92rem">' + names[i] + (ok === 'да' ? ' — доступен' : ' — недоступен') + '</span></div>').join('');
+  let advice;
+  if (results[0] === 'да' && results[1] === 'да') {
+    advice = 'Оба сервиса сейчас доступны. Похоже, обрыв был временным — вернитесь в чат и отправьте сообщение ещё раз.';
+  } else if (results[0] === 'нет' && results[1] === 'да') {
+    advice = 'Google с вашего телефона сейчас недоступен (типично для России без VPN), а OpenRouter работает. Лучший путь — перейти на OpenRouter: кнопка ниже, ключ бесплатный, шаги — в окне настройки.';
+  } else if (results[0] === 'да' && results[1] === 'нет') {
+    advice = 'Google доступен, OpenRouter — нет. Включите VPN и отправьте сообщение ещё раз — оно уйдёт в Gemini.';
+  } else {
+    advice = 'Не отвечает ни один сервис — проверьте мобильный интернет или Wi-Fi (откройте любой сайт) и повторите проверку.';
+  }
+  openModal(
+    '<div class="sheet-h"><h3>Диагностика связи</h3><button class="iconbtn" onclick="closeModal()">' + icon('close') + '</button></div>' +
+    rows +
+    '<p style="font-size:.9rem;line-height:1.45">' + advice + '</p>' +
+    '<div class="btn-row">' +
+    (results[0] === 'нет' && results[1] === 'да' ? '<button class="btn" onclick="closeModal();aiOpenSettings(\'openrouter\')">Настроить OpenRouter</button>' : '') +
+    '<button class="btn ghost" onclick="closeModal()">Понятно</button></div>'
+  );
 }
 
 
@@ -15187,12 +15261,33 @@ VIEWS.settings = function () {
 
   html += '<h2 class="section-h">О приложении</h2><div class="card">' +
     '<p style="font-size:.9rem"><b>FloraPass</b> · версия ' + APP_VER + '</p>' +
+    '<div style="margin-top:10px"><button class="btn ghost block" onclick="forceAppUpdate()">' + icon('sync') + ' Проверить обновления</button></div>' +
+    '<p style="font-size:.86rem;color:var(--muted);margin-top:8px">Если что-то ведёт себя «по-старому» (например, ИИ-чат) — нажмите кнопку: она сбрасывает офлайн-кэш и подхватывает свежую версию с сайта.</p>' +
     '<p style="font-size:.86rem;color:var(--muted);margin-top:8px">Адрес приложения: <b>' + esc(location.origin + location.pathname) + '</b><br>QR-коды наклеек ведут на этот адрес — не переезжайте с него без перепечатки наклеек.</p>' +
     '<p style="font-size:.86rem;color:var(--muted);margin-top:8px">Сканировать можно штатной камерой телефона или через «Сканер» в приложении — встроенный сканер работает офлайн.</p></div>';
 
   setView(html);
   document.getElementById('impFile').addEventListener('change', importBackup);
 };
+
+/* Принудительное обновление PWA: сброс офлайн-кэша + перезагрузка на свежую версию */
+async function forceAppUpdate() {
+  toast('Проверяю обновления…');
+  try {
+    if (window.caches) {
+      const ks = await caches.keys();
+      await Promise.all(ks.map(k => caches.delete(k)));
+    }
+    if (navigator.serviceWorker) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.update) await reg.update().catch(() => {});
+    }
+    await fetch('index.html?upd=' + Date.now(), { cache: 'no-store' });
+    setTimeout(() => location.reload(), 400);
+  } catch (e) {
+    toast('Не удалось проверить — проверьте интернет');
+  }
+}
 
 async function exportBackup() {
   try {
