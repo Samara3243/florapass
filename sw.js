@@ -1,5 +1,5 @@
 /* ===== FloraPass — service worker: офлайн-режим и напоминания ===== */
-const VERSION = 'florapass-v1.8.0';
+const VERSION = 'florapass-v1.9.0';
 const ASSETS = [
   './',
   './index.html',
